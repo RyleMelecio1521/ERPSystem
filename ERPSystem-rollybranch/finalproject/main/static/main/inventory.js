@@ -5,13 +5,24 @@ const links = document.querySelectorAll('.menu-link');
             link.addEventListener('click', e => {
                 e.preventDefault();
 
-                // Remove active class from all links and sections
                 links.forEach(l => l.classList.remove('active'));
                 sections.forEach(s => s.classList.remove('active'));
 
-                // Add active class to clicked link and target section
+                
                 link.classList.add('active');
                 const target = document.getElementById(link.dataset.section);
                 target.classList.add('active');
             });
 });
+
+function openOverride(id, itemName, currentStock) {
+    document.getElementById('modalInventoryId').value = id;
+    document.getElementById('modalItemName').textContent = itemName;
+    document.getElementById('modalCurrentStock').textContent = currentStock;
+    document.getElementById('newQuantity').value = currentStock;
+    document.getElementById('overrideModal').style.display = 'block';
+}
+
+function closeOverride() {
+    document.getElementById('overrideModal').style.display = 'none';
+}

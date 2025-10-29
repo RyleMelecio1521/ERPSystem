@@ -12,4 +12,5 @@ urlpatterns = [
     path("dashboard/staff/", views.staff_dashboard, name="staff_dashboard"),
     path("dashboard/superadmin/manage-users/", views.manage_users, name="manage_users"),
     path("dashboard/inventory", views.inventory_dashboard, name="inventory_dashboard"),
+    path('override-stock/', views.override_stock, name='override_stock'),
 ]

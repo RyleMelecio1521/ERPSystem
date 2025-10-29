@@ -237,6 +237,19 @@ def inventory_dashboard(request):
         "inventories": inventories,
     })
 
+def override_stock(request):
+    if request.method == "POST":
+        inventory_id = request.POST.get("inventory_id")
+        new_quantity = request.POST.get("new_quantity")
+
+        # ✅ Use the correct field name
+        inventory = get_object_or_404(Inventory, inventory_id=inventory_id)
+        inventory.quantity = new_quantity
+        inventory.save()
+
+        messages.success(request, f"Stock for {inventory.item.name} updated successfully.")
+        return redirect('inventory_dashboard')
+
 
 
 def manage_users(request):

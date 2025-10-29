@@ -71,6 +71,7 @@
                                 <th>Branch</th>
                                 <th>Unit Cost</th>
                                 <th>Last Updated</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -79,10 +80,16 @@
                                 <td>{{ inv.item.name }}</td>
                                 <td>{{ inv.item.description }}</td>
                                 <td>{{ inv.item.unit }}</td>
-                                <td>{{ inv.quantity }}</td>
+                                <td id="qty-{{ inv.id }}">{{ inv.quantity }}</td>
                                 <td>{{ inv.branch.name }}</td>
                                 <td>{{ inv.item.unit_cost }}</td>
                                 <td>{{ inv.updated_at|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <button type="button" onclick="openOverride('{{ inv.inventory_id }}', '{{ inv.item.name }}', '{{ inv.quantity }}')">
+                                        Override
+                                    </button>
+                                    <script>console.log("JS Loaded");</script>
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -90,6 +97,24 @@
                 {% else %}
                     <p>No approved items in inventory yet.</p>
                 {% endif %}
+            </div>
+
+            <div id="overrideModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999;">
+                <div style="background:white; width:400px; padding:20px; margin:100px auto; border-radius:10px; position:relative;">
+                    <h3>Override Stock</h3>
+                    <p><strong>Item:</strong> <span id="modalItemName"></span></p>
+                    <p><strong>Current Stock:</strong> <span id="modalCurrentStock"></span></p>
+
+                    <form method="POST" action="{% url 'override_stock' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="inventory_id" id="modalInventoryId">
+                        <label for="newQuantity">New Quantity:</label>
+                        <input type="number" name="new_quantity" id="newQuantity" min="0" required>
+                        <br><br>
+                        <button type="submit">Save</button>
+                        <button type="button" onclick="closeOverride()">Cancel</button>
+                    </form>
+                </div>
             </div>
 
             <!-- Add Item -->
@@ -150,4 +175,17 @@
 
     <script src="{% static 'main/inventory.js' %}"></script>
 </body>
+    <script>
+    function openOverride(id, itemName, currentStock) {
+        document.getElementById('modalInventoryId').value = id;
+        document.getElementById('modalItemName').textContent = itemName;
+        document.getElementById('modalCurrentStock').textContent = currentStock;
+        document.getElementById('newQuantity').value = currentStock;
+        document.getElementById('overrideModal').style.display = 'block';
+    }
+
+    function closeOverride() {
+        document.getElementById('overrideModal').style.display = 'none';
+    }
+</script>
 </html>
