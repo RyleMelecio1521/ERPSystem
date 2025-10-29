@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <link rel="stylesheet" href="{% static 'main/login.css' %}">
+</head>
+<body>
+    <div class="admin-container">
+        <div class="login-grid">
+            <div class="login-illustration">
+                <!-- replace the src with your image in static files -->
+                <img src="{% static 'main/images/main_menu-logo-solera.svg' %}" alt="Login illustration">
+            </div>
+
+            <div class="login-form">
+                <h2>LOGIN</h2>
+
+                <!-- login form -->
+                <form method="POST" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    <label for="username" >Username:</label>
+                    <input type="text" id="username" name="username" placeholder="Enter your username" required>
+
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+
+                    <button type="submit">LOGIN</button>
+                </form>
+
+                <!-- link to register -->
+                <p class="register-link">Don't have an account yet? 
+                    <a href="{% url 'register' %}">Register here</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

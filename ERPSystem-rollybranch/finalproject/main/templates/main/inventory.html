@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Officer Dashboard</title>
+    <link rel="stylesheet" href="{% static 'main/inventory.css' %}">
+</head>
+<body>
+    <!-- Navbar -->
+    <div class="navbar">
+        <div class="navbar-container">
+            <div class="logo">🏢 Inventory System</div>
+            <div class="nav-links">
+                <a href="#">Home</a>
+                <a href="#" class="btn-logout">Logout</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <ul>
+                <li><a href="#" class="menu-link active" data-section="dashboard">Dashboard</a></li>
+                <li><a href="#" class="menu-link" data-section="stock">Stock Management</a></li>
+                <li><a href="#" class="menu-link" data-section="add-item">Add New Item</a></li>
+                <li><a href="#" class="menu-link" data-section="reports">Reports</a></li>
+            </ul>
+        </div>
+
+        <!-- Content -->
+        <div class="content">
+            <!-- Dashboard -->
+            <div id="dashboard" class="content-section active">
+                <h1>Welcome, Inventory Officer 👋</h1>
+                <p class="lead">
+                    You are Employee ID: <strong>{{ employee_id }}</strong><br>
+                    You are on branch: <strong>{{ branch_name }}</strong>
+                </p>
+                <div class="dashboard-stats">
+                    <div>
+                        <div class="stat-label">Total Items</div>
+                        <div class="stat-value">124</div>
+                    </div>
+                    <div>
+                        <div class="stat-label">Low Stock</div>
+                        <div class="stat-value">7</div>
+                    </div>
+                    <div>
+                        <div class="stat-label">Pending Deliveries</div>
+                        <div class="stat-value">3</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Management -->
+            <div id="stock" class="content-section">
+                <h2>📦 Stock Management</h2>
+                <p>Here you can update and monitor stock levels.</p>
+
+                {% if inventories %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Description</th>
+                                <th>Unit</th>
+                                <th>Quantity</th>
+                                <th>Branch</th>
+                                <th>Unit Cost</th>
+                                <th>Last Updated</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for inv in inventories %}
+                            <tr>
+                                <td>{{ inv.item.name }}</td>
+                                <td>{{ inv.item.description }}</td>
+                                <td>{{ inv.item.unit }}</td>
+                                <td>{{ inv.quantity }}</td>
+                                <td>{{ inv.branch.name }}</td>
+                                <td>{{ inv.item.unit_cost }}</td>
+                                <td>{{ inv.updated_at|date:"Y-m-d H:i" }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No approved items in inventory yet.</p>
+                {% endif %}
+            </div>
+
+            <!-- Add Item -->
+            <div id="add-item" class="content-section">
+                <h2>➕ Add New Item</h2>
+                <p>Form for adding a new item to the inventory.</p>
+
+                <form method="POST">
+                    {% csrf_token %}
+                    <p>ITEM NAME:</p>
+                    <input type="text" name="item_name" id="item_name" required><br>
+
+                    <p>QUANTITY:</p>
+                    <input type="number" name="quantity" id="quantity" required><br>
+
+                    <p>UNIT OF MEASURE:</p>
+                    <select name="unit_of_measure" id="unit_of_measure" required>
+                        <option value="">-- Select Unit of Measure --</option>
+                        <option value="pcs">Pieces</option>
+                        <option value="box">Box</option>
+                        <option value="kg">Kilogram</option>
+                        <option value="m">Meter</option>
+                        <option value="liter">Liter</option>
+                        <option value="set">Set</option>
+                    </select><br>
+
+                    <p>UNIT COST:</p>
+                    <input type="number" name="unit_cost" id="unit_cost" step="0.01" required><br>
+
+                    <p>DESCRIPTION:</p>
+                    <textarea name="description" id="description"></textarea>
+
+                    <p>CATEGORY:</p>
+                    <select name="category" id="category" required>
+                        <option value="">-- Select Category --</option>
+                        {% for category in categories %}
+                            <option value="{{ category.category_id }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select><br><br>
+
+                    <button type="submit">ADD ITEM</button>
+
+                    {% if messages %}
+                        {% for message in messages %}
+                            <p style="color: green;">{{ message }}</p>
+                        {% endfor %}
+                    {% endif %}
+                </form>
+            </div>
+
+            <!-- Reports -->
+            <div id="reports" class="content-section">
+                <h2>📊 Reports</h2>
+                <p>Generate stock and requisition reports here.</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'main/inventory.js' %}"></script>
+</body>
+</html>
