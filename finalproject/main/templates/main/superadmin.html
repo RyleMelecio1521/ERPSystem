@@ -1,0 +1,214 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Superadmin Dashboard</title>
+  <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <h3><a class="navbar-brand" href="#">
+          {% if employee %}
+            {{ employee.last_name }}, {{ employee.first_name }}
+          {% else %}
+            {% if user.is_authenticated %}
+              {{ user.last_name }}, {{ user.first_name }}
+            {% else %}
+              Guest
+            {% endif %}
+          {% endif %}
+      </a></h3>
+      <div>
+        <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main layout -->
+  <div class="main-container">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <ul>
+        <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+        <br>
+        <li><a href="#" data-page="dashboard" class="active">Overview</a></li>
+        <li><a href="#" data-page="manage-users">Manage Users</a></li>
+        <li><a href="#" data-page="branches">Branches</a></li>
+        <li><a href="#" data-page="reports">Reports</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+  <!-- Dashboard/Overview -->
+  <section id="dashboard" class="page active">
+    <h1>System Overview</h1>
+    <p class="lead">Monitor and manage the System</p>
+    
+    <div class="dashboard-stats">
+      <div class="total_user_box">
+        <div class="stat-label">Total Users</div>
+        <div class="stat-value">{{ total_employees|default:0 }}</div>
+      </div>
+      <div class="total_branches_box">
+        <div class="stat-label">Branches</div>
+        <div class="stat-value">{{ total_branches|default:0 }}</div>
+      </div>
+      <div class="total_reports_box">
+        <div class="stat-label">Reports</div>
+        <div class="stat-value">{{ total_reports|default:0 }}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h5>Quick Actions</h5>
+      <a href="#" class="btn btn-primary" data-page="manage-users">Add Employee</a>
+      <a href="#" class="btn btn-secondary">View Reports</a>
+    </div>
+
+    <div class="dashboard-panels">
+      <div class="recent_activities">
+        <h5>Recent Activities</h5>
+      </div>
+
+      <div class="user_role_distribution">
+        <h5>User Role Distribution</h5>
+      <div class="role-bars">
+        <!-- Updated to match Employee.ROLE_CHOICES -->
+        <div class="role-row">
+          <div class="role-name">Super Admin</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.SuperAdmin|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.SuperAdmin|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Admin</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Admin|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Admin|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Manager</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Manager|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Manager|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Staff</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Staff|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Staff|default:0 }}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section id="manage-users" class="page" style="font-family: Arial, sans-serif; padding: 30px; max-width: 900px; margin: auto;">
+  <h1 style="color: #2c3e50;">User Management</h1>
+  <p style="color: #555;">Manage your employees, assign branches, and control access levels.</p>
+
+  
+
+  <!-- Employee List -->
+  <div style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,0.1);">
+    <h2 style="margin-bottom: 15px; color: #34495e;">Existing Employees</h2>
+
+    <table style="width: 100%; border-collapse: collapse;">
+      <thead>
+        <tr style="background: #2980b9; color: white;">
+          <th style="padding: 10px; text-align: left;">ID</th>
+          <th style="padding: 10px; text-align: left;">Full Name</th>
+          <th style="padding: 10px; text-align: left;">Username</th>
+          <th style="padding: 10px; text-align: left;">Email</th>
+          <th style="padding: 10px; text-align: left;">Role</th>
+          <th style="padding: 10px; text-align: left;">Branch</th>
+          <th style="padding: 10px; text-align: left;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if employees %}
+          {% for emp in employees %}
+            <tr style="border-bottom: 1px solid #ddd;">
+              <td style="padding: 10px;">{{ emp.employee_id }}</td>
+              <td style="padding: 10px;">{{ emp.first_name }} {{ emp.last_name }}</td>
+              <td style="padding: 10px;">{{ emp.username }}</td>
+              <td style="padding: 10px;">{{ emp.email }}</td>
+              <td style="padding: 10px;">{{ emp.role }}</td>
+              <td style="padding: 10px;">{{ emp.branch.name|default:"—" }}</td>
+              <td style="padding: 10px;">
+                <a href="#" style="color: #27ae60; text-decoration: none; margin-right: 10px;">Edit</a>
+                <a href="#" style="color: #c0392b; text-decoration: none;">Delete</a>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 10px; color: #888;">
+              No employees found. (If you expect items here, make sure the view passes 'employees' and 'branches' into the template context.)
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Create Employee Form -->
+  <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,0.1); margin-bottom: 30px;">
+    <h2 style="margin-bottom: 15px; color: #34495e;">Create New Employee</h2>
+
+    <form method="POST" action="{% url 'superadmin_dashboard' %}" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+      {% csrf_token %}
+      <input type="text" name="first_name" placeholder="First Name" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="text" name="last_name" placeholder="Last Name" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="text" name="username" placeholder="Username" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="email" name="email" placeholder="Email" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="password" name="password" placeholder="Password" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+
+      <select name="role" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        <option value="">Select Role</option>
+        <option value="SuperAdmin">Super Admin</option>
+        <option value="Admin">Admin</option>
+        <option value="Manager">Manager</option>
+        <option value="Staff">Staff</option>
+      </select>
+
+      <select name="branch" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        <option value="">Select Branch</option>
+        {% if branches %}
+          {% for branch in branches %}
+            <option value="{{ branch.pk }}">{{ branch.name }}</option>
+          {% endfor %}
+        {% else %}
+          <option disabled>No branches found. Please add a branch first.</option>
+        {% endif %}
+      </select>
+
+      <div style="grid-column: span 2; text-align: right;">
+        <button type="submit" style="background: #2980b9; color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer;">
+          Create Employee
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div style="text-align: center; margin-top: 20px;">
+    <a href="{% url 'superadmin_dashboard' %}" style="color: #2980b9; text-decoration: none;">← Back to Dashboard</a>
+  </div>
+</section>
+
+
+  <!-- Branches -->
+  <section id="branches" class="page">
+    <h1>Branches</h1>
+    <p>View and manage all branches here.</p>
+  </section>
+
+  <!-- Reports -->
+  <section id="reports" class="page">
+    <h1>Reports</h1>
+    <p>Generate and view reports here.</p>
+  </section>
+</main>
+
+  <script src="{% static 'main/superadmin.js' %}"></script>
+</body>
+</html>

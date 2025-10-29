@@ -76,13 +76,19 @@ WSGI_APPLICATION = 'finalproject.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'postgres',  # Supabase default DB name
-        'USER': 'postgres.ekurvydkkseoasutssyx',
-        'PASSWORD': 'rollybayot',  # replace with your actual Supabase password
-        'HOST': 'aws-1-us-east-2.pooler.supabase.com',  # direct host, not pooler
-        'PORT': '6543',  # direct DB port
+        'NAME': 'postgres',
+        'USER': 'postgres.fpnozqefxesrfkinzjly',   # notice the username is different!
+        'PASSWORD': '0099@0099',  # <-- your Supabase password
+        'HOST': 'aws-1-ap-southeast-1.pooler.supabase.com',
+        'PORT': '6543',
+        'OPTIONS': {
+            'sslmode': 'require',
+        },
     }
 }
+
+
+
 
 
 # Password validation
@@ -119,7 +125,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

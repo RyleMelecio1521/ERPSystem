@@ -9,24 +9,33 @@
 </head>
 <body>
     <div class="admin-container">
-        <h2>LOGIN</h2>
+        <div class="login-grid">
+            <div class="login-illustration">
+                <!-- replace the src with your image in static files -->
+                <img src="{% static 'main/images/main_menu-logo-solera.svg' %}" alt="Login illustration">
+            </div>
 
-        <!-- login form -->
-        <form method="POST" action="{% url 'login' %}">
-            {% csrf_token %}
-            <label for="username">ENTER USERNAME:</label>
-            <input type="text" id="username" name="username" required><br>
+            <div class="login-form">
+                <h2>LOGIN</h2>
 
-            <label for="password">ENTER PASSWORD:</label>
-            <input type="password" id="password" name="password" required><br>
+                <!-- login form -->
+                <form method="POST" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    <label for="username" >Username:</label>
+                    <input type="text" id="username" name="username" placeholder="Enter your username" required>
 
-            <button type="submit">LOGIN</button>
-        </form>
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
 
-        <!-- link to register -->
-        <p>Don't have an account yet? 
-            <a href="{% url 'register' %}">Register here</a>
-        </p>
+                    <button type="submit">LOGIN</button>
+                </form>
+
+                <!-- link to register -->
+                <p class="register-link">Don't have an account yet? 
+                    <a href="{% url 'register' %}">Register here</a>
+                </p>
+            </div>
+        </div>
     </div>
 </body>
 </html>
