@@ -80,7 +80,19 @@
                                 <td>{{ inv.item.name }}</td>
                                 <td>{{ inv.item.description }}</td>
                                 <td>{{ inv.item.unit }}</td>
-                                <td id="qty-{{ inv.id }}">{{ inv.quantity }}</td>
+                                <td id="qty-{{ inv.inventory_id }}">
+                                    <span class="
+                                        {% if inv.quantity < 50 %}
+                                            stock-critical
+                                        {% elif inv.quantity < 100 %}
+                                            stock-low
+                                        {% else %}
+                                            stock-ok
+                                        {% endif %}
+                                    ">
+                                        {{ inv.quantity }}
+                                    </span>
+                                </td>
                                 <td>{{ inv.branch.name }}</td>
                                 <td>{{ inv.item.unit_cost }}</td>
                                 <td>{{ inv.updated_at|date:"Y-m-d H:i" }}</td>
