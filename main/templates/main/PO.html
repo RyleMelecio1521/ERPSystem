@@ -1,0 +1,276 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Order Officer Dashboard</title>
+    <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+    <link rel="stylesheet" href="{% static 'main/PO.css' %}">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <h3><a class="navbar-brand" href="#">Purchase Order Officer Dashboard</a></h3>
+            <div>
+                <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <ul>
+                <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+                <br>
+                <li><a href="#" data-page="dashboard" class="active">Dashboard</a></li>
+                <li><a href="#" data-page="create-po">Create Purchase Order</a></li>
+                <li><a href="#" data-page="purchase-orders">Purchase Orders</a></li>
+                <li><a href="#" data-page="suppliers">Suppliers</a></li>
+            </ul>
+        </nav>
+
+        <main class="content">
+            <!-- Dashboard -->
+            <section id="dashboard" class="page active">
+                <h1>System Overview</h1>
+                <p class="lead">Manage and track your purchase orders</p>
+
+                <div class="dashboard-stats">
+                    <div class="card">
+                        <div class="stat-label">Active Orders</div>
+                        <div class="stat-value">{{ active_orders|default:0 }}</div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-label">Total Suppliers</div>
+                        <div class="stat-value">{{ total_suppliers|default:0 }}</div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-label">Orders This Month</div>
+                        <div class="stat-value">{{ orders_this_month|default:0 }}</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h5>Quick Actions</h5>
+                    <a href="#" class="btn btn-primary" data-page="create-po">Create Purchase Order</a>
+                    <a href="#" class="btn btn-secondary" data-page="purchase-orders">View All Purchase Orders</a>
+                </div>
+
+                <div class="dashboard-panels">
+                    <div class="recent_purchase_orders" style="flex:1">
+                        <h5>Recent Purchase Orders</h5>
+                        <div class="list" style="margin-top:12px">
+                            {% if recent_pos and recent_pos|length > 0 %}
+                                {% for po in recent_pos %}
+                                    <div class="list-item">
+                                        <div>
+                                            <div style="font-weight:700">PO #{{ po.po_id }} — {{ po.supplier.name }}</div>
+                                            <div class="item-meta">Created: {{ po.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ po.status|lower }}">{{ po.status }}</span></div>
+                                        </div>
+                                        <div>Total: ${{ po.total_amount }}</div>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="empty">No recent purchase orders found.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="top_suppliers" style="width:360px">
+                        <h5>Top Suppliers</h5>
+                        <div style="margin-top:12px">
+                            {% if top_suppliers and top_suppliers|length > 0 %}
+                                <table style="width:100%;border-collapse:collapse">
+                                    <thead>
+                                        <tr><th style="text-align:left">Supplier</th><th style="text-align:right">Orders</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for sup in top_suppliers %}
+                                            <tr>
+                                                <td style="padding:6px 0">{{ sup.name }}</td>
+                                                <td style="padding:6px 0;text-align:right">{{ sup.purchase_orders.count }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            {% else %}
+                                <div class="muted">No supplier data available.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Create Purchase Order -->
+            <section id="create-po" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-file-plus"></i> Create Purchase Order</h1>
+                    <p class="muted">Fill in the details below and submit the purchase order.</p>
+                </div>
+
+                <form method="POST" action="{% url 'create_po' %}" id="purchaseOrderForm">
+                    {% csrf_token %}
+                    <!-- Purchase Order Details -->
+                    <div class="card form-section">
+                        <h3 class="section-title">Purchase Order Details</h3>
+                        <div class="form-group">
+                            <label>Expected Date</label>
+                            <input type="date" name="expected_date" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Notes</label>
+                            <textarea name="notes" placeholder="Additional notes for the purchase order(s). Each supplier will receive an order based on items they can provide."></textarea>
+                        </div>
+                        <div class="info-note">
+                            <strong>Note:</strong> Purchase orders will be created automatically for all suppliers that can provide the required items from the selected requisition.
+                        </div>
+                    </div>
+
+                    <!-- Select Approved Requisition -->
+                    <div class="card form-section">
+                        <h3 class="section-title">Select Approved Requisition</h3>
+                        <div class="form-group">
+                            <label>Approved Requisition <span class="required">*</span></label>
+                            <select name="requisition_id" id="requisitionSelect" required>
+                                <option value="">Select Approved Requisition</option>
+                                {% for req in approved_requisitions %}
+                                    <option value="{{ req.requisition_id }}">Req #{{ req.requisition_id }} - {{ req.remarks }} ({{ req.branch.name }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Order Summary -->
+                    <div class="card form-section">
+                        <h3 class="section-title">Order Summary</h3>
+                        <div id="orderSummary">
+                            <div class="empty">Select a requisition to see items.</div>
+                        </div>
+                        <div class="total-estimated">
+                            <strong>Total Estimated Amount: <span id="totalAmount">$0.00</span></strong>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" class="btn secondary" id="saveDraft">Save as Draft</button>
+                        <button type="submit" class="btn primary">Submit Purchase Order</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Purchase Orders -->
+            <section id="purchase-orders" class="page">
+                <h1>Purchase Orders</h1>
+                <p class="muted">All purchase orders you have created.</p>
+
+                <div class="card">
+                    <div class="list">
+                        {% if purchase_orders and purchase_orders|length > 0 %}
+                            {% for po in purchase_orders %}
+                                <div class="list-item">
+                                    <div>
+                                        <div style="font-weight:700">PO #{{ po.po_id }} — {{ po.supplier.name }}</div>
+                                        <div class="item-meta">Created: {{ po.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ po.status|lower }}">{{ po.status }}</span></div>
+                                    </div>
+                                    <div>Amount: ${{ po.total_amount }}</div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty">You have not created any purchase orders yet.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+
+            <!-- Suppliers -->
+            <section id="suppliers" class="page">
+                <h1>Suppliers</h1>
+                <p class="muted">List of all active suppliers.</p>
+
+                <div class="card">
+                    <div class="list">
+                        {% if suppliers and suppliers|length > 0 %}
+                            {% for sup in suppliers %}
+                                <div class="list-item">
+                                    <div>{{ sup.name }}</div>
+                                    <div>{{ sup.contact_person }} - {{ sup.email }}</div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty">No suppliers available.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="{% static 'main/superadmin.js' %}"></script>
+    <script src="{% static 'main/PO.js' %}"></script>
+    <script>
+        // Page switching
+        document.querySelectorAll('[data-page]').forEach(function(el){
+            el.addEventListener('click', function(e){
+                e.preventDefault();
+                var page = el.getAttribute('data-page');
+                document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+                el.classList.add('active');
+                document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+                var target = document.getElementById(page);
+                if(target) target.classList.add('active');
+                window.scrollTo(0,0);
+            });
+        });
+
+        // Handle requisition selection to populate order summary
+        document.getElementById('requisitionSelect').addEventListener('change', function() {
+            var reqId = this.value;
+            if (reqId) {
+                // Simulate fetching requisition data and populating summary
+                // In real implementation, this would be AJAX or form submission
+                fetch('{% url "get_requisition_items" %}' + '?req_id=' + reqId, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    populateOrderSummary(data);
+                })
+                .catch(error => console.error('Error:', error));
+            } else {
+                document.getElementById('orderSummary').innerHTML = '<div class="empty">Select a requisition to see items.</div>';
+                document.getElementById('totalAmount').textContent = '$0.00';
+            }
+        });
+
+        function populateOrderSummary(data) {
+            var summary = document.getElementById('orderSummary');
+            var total = 0;
+
+            // Though the backend sends just items, we can display them for now
+            // In a full implementation, the backend would send supplier groupings
+            var html = '<div class="summary-items-list">';
+
+            data.items.forEach(function(item) {
+                var cost = item.unit_cost * item.quantity_requested;
+                total += cost;
+                html += `
+                    <div class="summary-item">
+                        <div>${item.item.name}</div>
+                        <div>Qty: ${item.quantity_requested}</div>
+                        <div>Cost: $${cost.toFixed(2)}</div>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            html += '<div class="supplier-note">Upon submission, multiple purchase orders will be created for each supplier that can provide the required items.</div>';
+
+            summary.innerHTML = html;
+            document.getElementById('totalAmount').textContent = '$' + total.toFixed(2);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,648 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Staff Dashboard</title>
+  <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+  <link rel="stylesheet" href="{% static 'main/staff.css' %}">
+
+
+  <style>
+    /* Small overrides to fit staff into superadmin layout */
+    .topbar{background:#111;color:#fff;padding:12px 20px}
+    .topbar .brand{font-weight:700}
+    .user-area{float:right}
+    .layout{display:flex}
+    .sidebar{width:220px;background:#fff;padding:20px;min-height:100vh}
+    .sidebar ul{list-style:none;padding:0}
+    .sidebar li.logo{font-weight:700;margin-bottom:12px}
+    .sidebar a{display:block;padding:8px;border-radius:6px;color:#333;text-decoration:none}
+    .sidebar a.active, .sidebar a:hover{background:#007bff;color:#fff}
+    .main{flex:1;padding:20px;background:#f5f7fa;min-height:100vh}
+    .page-header h1{margin:0}
+    .stats{display:flex;gap:16px;margin-top:16px}
+    .stats .card{flex:1}
+
+    /* Requisition list */
+    .list-item{background:#fff;border:1px solid #e6e9ee;padding:12px;border-radius:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+    .item-meta{color:#6b7280;font-size:0.9rem}
+    .status{padding:4px 8px;border-radius:20px;font-size:0.85rem}
+    .status.pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+    .status.approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+    .status.rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+
+    /* Create requisition form */
+    .req-form{background:#fff;padding:16px;border-radius:8px;border:1px solid #ececec}
+    .req-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .req-row{display:grid;grid-template-columns:1fr 120px 120px 60px;gap:8px;align-items:center}
+    .req-row select,.req-row input{padding:8px;border:1px solid #ccc;border-radius:6px}
+    .small-btn{padding:6px 10px;border-radius:6px;text-decoration:none;background:#007bff;color:#fff}
+    .muted{color:#6b7280}
+
+    /* hidden pages handled by .page */
+    .page{display:none}
+    .page.active{display:block}
+
+    @media (max-width:800px){
+      .req-row{grid-template-columns:1fr}
+      .sidebar{display:none}
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar (superadmin style) -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <h3><a class="navbar-brand" href="#">{% if employee %}
+            {{ employee.last_name }}, {{ employee.first_name }}
+          {% else %}
+            {% if user.is_authenticated %}
+              {{ user.last_name }}, {{ user.first_name }}
+            {% else %}
+              Guest
+            {% endif %}
+          {% endif %}</a></h3>
+      <div>
+        <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main-container">
+    <!-- Sidebar (uses same classes as superadmin) -->
+    <nav class="sidebar">
+      <ul>
+        <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+        <br>
+        <li><a href="#" data-page="dashboard" class="active">Dashboard</a></li>
+        <li><a href="#" data-page="create-requisition">Create Requisition</a></li>
+        <li><a href="#" data-page="my-requests">My Requests</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+
+      <!-- Dashboard -->
+      <section id="dashboard" class="page active">
+        <h1>System Overview</h1>
+        <p class="lead">Create and track your requisitions</p>
+
+        <div class="dashboard-stats">
+          <div class="card">
+            <div class="stat-label">Total Requests</div>
+            <div class="stat-value">{{ total_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value">{{ pending_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Approved</div>
+            <div class="stat-value">{{ approved_requests|default:0 }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h5>Quick Actions</h5>
+          <a href="#" class="btn btn-primary" data-page="create-requisition">Create Requisition</a>
+          <a href="#" class="btn btn-secondary" data-page="my-requests">My Requests</a>
+        </div>
+
+        <div class="dashboard-panels">
+          <div class="recent_activities" style="flex:1">
+            <h5>Recent Requisitions</h5>
+            <div class="list" style="margin-top:12px">
+              {% if requisitions and requisitions|length > 0 %}
+                {% for req in requisitions %}
+                  <div class="list-item">
+                    <div>
+                      <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.remarks|default:'No title' }}</div>
+                      <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                    </div>
+                    <div>
+                      <a class="btn" href="#">Details</a></div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <div class="empty">No recent requisitions found.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="user_role_distribution" style="width:360px">
+            <h5>Branch Inventory Snapshot</h5>
+            <div style="margin-top:12px">
+              {% if inventory and inventory|length > 0 %}
+                <table style="width:100%;border-collapse:collapse">
+                  <thead>
+                    <tr><th style="text-align:left">Item</th><th style="text-align:right">Qty</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for inv in inventory|slice:":6" %}
+                      <tr>
+                        <td style="padding:6px 0">{{ inv.item.item_name }}</td>
+                        <td style="padding:6px 0;text-align:right">{{ inv.quantity }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              {% else %}
+                <div class="muted">No inventory data available for this branch.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+<!-- Create Requisition Page -->
+<section id="create-requisition" class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-file-alt"></i> Create Requisition</h1>
+    <p class="muted">Fill in the requisition details below and submit for approval.</p>
+  </div>
+
+  <form method="POST" action="{% url 'create_requisition' %}" id="requisitionForm" class="requisition-form">
+    {% csrf_token %}
+    <input type="hidden" name="branch_id" value="{{ branch_id }}">
+    <input type="hidden" name="requested_by" value="{{ employee.employee_id }}">
+
+    <!-- Requester Information -->
+    <div class="card form-section">
+      <h3 class="section-title">Requester Information</h3>
+      <div class="form-grid three-cols">
+        <div class="form-group">
+          <label>Requester Name</label>
+          <input type="text" name="requester_name" value="{% if employee %}{{ employee.first_name }} {{ employee.last_name }}{% else %}{{ user.username }}{% endif %}" readonly class="readonly">
+        </div>
+        
+        <div class="form-group">
+          <label>Department/Branch</label>
+          <input type="text" name="department_branch" value="{% if employee %}{{ employee.branch.name }}{% else %}—{% endif %}" readonly class="readonly">
+        </div>
+        
+        <div class="form-group">
+          <label>Date Requested</label>
+          <input type="text" name="date_requested" id="date-requested" readonly class="readonly">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Priority Level</label>
+        <select name="priority_level" required>
+          <option value="">Select priority level</option>
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Requisition Details -->
+    <div class="card form-section">
+      <h3 class="section-title">Requisition Details</h3>
+      <div class="form-group">
+        <label>Requisition Title <span class="required">*</span></label>
+        <input type="text" name="remarks" placeholder="Enter requisition title" required>
+      </div>
+
+      <div class="form-group">
+        <label>Requisition Description/Purpose <span class="required">*</span></label>
+        <textarea name="description" placeholder="Describe the purpose of this requisition" required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Date Needed <span class="required">*</span></label>
+        <input type="date" name="needed_by" required>
+      </div>
+    </div>
+
+    <!-- Requested Items -->
+    <div class="card form-section">
+      <h3 class="section-title">Requested Items</h3>
+      <div id="reqItems" class="items-container">
+        <div class="item-box">
+          <div class="form-grid four-cols">
+            <div class="form-group">
+              <label>Supplier <span class="required">*</span></label>
+              <select name="supplier_id[]" class="supplier-select" required>
+                <option value="">Select supplier</option>
+                {% for supplier in suppliers %}
+                  <option value="{{ supplier.supplier_id }}">{{ supplier.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Item Name/Code <span class="required">*</span></label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" placeholder="Search items..." class="search-input">
+                <button type="button" class="filter-btn btn small">Filter</button>
+              </div>
+              <input list="items-datalist-{{ forloop.parentloop.counter }}" class="item-input" required>
+              <input type="hidden" name="item_id[]" class="item-id-hidden">
+              <datalist id="items-datalist-{{ forloop.parentloop.counter }}">
+                <option value="">First select a supplier</option>
+              </datalist>
+            </div>
+
+            <div class="form-group">
+              <label>Category <span class="required">*</span></label>
+              <select name="category[]" class="category-select">
+              <option value="">Select category</option>
+              {% for category in categories %}
+                <option value="{{ category.name }}">{{ category.name }}</option>
+              {% endfor %}
+            </select>
+            </div>
+
+            <div class="form-group">
+              <label>Quantity <span class="required">*</span></label>
+              <input type="number" name="quantity[]" min="1" value="1" class="quantity-input" required>
+            </div>
+          </div>
+
+          <div class="form-grid three-cols">
+            <div class="form-group">
+              <label>Unit of Measurement</label>
+              <select name="unit[]" class="unit-select">
+                <option value="">Select unit</option>
+                <option value="pcs">Pieces (pcs)</option>
+                <option value="box">Box</option>
+                <option value="meter">Meter</option>
+                <option value="kg">Kilogram (kg)</option>
+                <option value="liter">Liter</option>
+                <option value="set">Set</option>
+                <option value="roll">Roll</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Estimated Unit Cost ($)</label>
+              <input type="number" name="unit_cost[]" value="0" step="0.01" class="unit-cost-input">
+            </div>
+
+            <div class="form-group">
+              <label>Total Cost ($)</label>
+              <input type="text" name="total_cost[]" class="readonly total-cost" readonly value="0.00">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Item Description/Purpose</label>
+            <textarea name="specifications[]" placeholder="Why do you need this specific item?"></textarea>
+          </div>
+
+          <a href="#" class="remove-item">Remove Item</a>
+        </div>
+      </div>
+
+      <div class="add-item-btn">
+        <button id="addItem" type="button" class="btn small">+ Add Item</button>
+      </div>
+
+      <div class="total-estimated">
+        <strong>Total Estimated Cost:</strong> <span id="grandTotal">$0.00</span>
+      </div>
+    </div>
+
+    <!-- Additional Information -->
+    <div class="card form-section">
+      <h3 class="section-title">Additional Information</h3>
+      <div class="form-group">
+        <label>Business Justification</label>
+        <textarea name="justification" placeholder="Explain why this requisition is necessary and how it will benefit the business"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Additional Notes</label>
+        <textarea name="notes" placeholder="Any additional notes or special requirements"></textarea>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="button" class="btn secondary">Save as Draft</button>
+      <button type="submit" class="btn primary">Submit Requisition</button>
+    </div>
+  </form>
+</section>
+
+<!-- Summary Modal -->
+<div id="summaryModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Requisition Summary</h2>
+      <span class="close">&times;</span>
+    </div>
+    <div class="modal-body">
+      <div class="summary-section">
+        <h3>Requisition Information</h3>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <strong>Requested By:</strong>
+            <span id="summary-requester"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Status:</strong>
+            <span id="summary-status">Pending</span>
+          </div>
+          <div class="summary-item">
+            <strong>Date Requested:</strong>
+            <span id="summary-date-requested"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Priority Level:</strong>
+            <span id="summary-priority"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Requisition Title:</strong>
+            <span id="summary-title"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Date Needed:</strong>
+            <span id="summary-date-needed"></span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="summary-section">
+        <h3>Requested Items</h3>
+        <div id="summary-items" class="summary-items">
+          <!-- Items will be populated here -->
+        </div>
+      </div>
+      
+      <div class="summary-section">
+        <div class="summary-total">
+          <strong>Total Estimated Cost:</strong> <span id="summary-total-cost">$0.00</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn secondary" id="editRequisition">Edit Requisition</button>
+      <button type="button" class="btn primary" id="confirmSubmit">Confirm Submission</button>
+    </div>
+  </div>
+</div>
+
+      <!-- My Requests -->
+      <section id="my-requests" class="page">
+        <h1>My Requests</h1>
+        <p class="muted">All requisitions you submitted.</p>
+
+        <div class="card">
+          <div class="list">
+            {% if my_requisitions and my_requisitions|length > 0 %}
+              {% for req in my_requisitions %}
+                <div class="list-item">
+                  <div>
+                    <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.remarks|default:'No title' }}</div>
+                    <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                  </div>
+                  <div>
+                    <a class="btn" href="#">Details</a>
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty">You have not submitted any requisitions yet.</div>
+            {% endif %}
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Place JSON safely in the DOM (not inside another <script> tag) -->
+  {% if supplier_items %}
+    {{ supplier_items|json_script:"supplier_items_json" }}
+  {% else %}
+    <script id="supplier_items_json" type="application/json">[]</script>
+  {% endif %}
+
+  <script src="{% static 'main/superadmin.js' %}"></script>
+  <script src="{% static 'main/staff.js' %}"></script>
+  <script>
+    // Page switching (same pattern used in superadmin.js, included here for safety)
+    document.querySelectorAll('[data-page]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        var page = el.getAttribute('data-page');
+        // set active on sidebar links
+        document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+        el.classList.add('active');
+        // hide pages
+        document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+        var target = document.getElementById(page);
+        if(target) target.classList.add('active');
+        // scroll to top of content
+        window.scrollTo(0,0);
+      });
+    });
+
+    // Add/remove requisition rows
+    (function(){
+      // Create a new item-box by cloning the first one and clearing its fields
+      function createItemBox(){
+        var container = document.getElementById('reqItems');
+        if(!container) return;
+        var template = container.querySelector('.item-box');
+        if(!template) return;
+        var clone = template.cloneNode(true);
+
+        // Clear form controls in the clone
+        clone.querySelectorAll('input, select, textarea').forEach(function(el){
+          if(el.tagName.toLowerCase() === 'select'){
+            el.selectedIndex = 0;
+          } else if(el.type === 'hidden'){
+            el.value = '';
+          } else if(el.type === 'number'){
+            el.value = el.getAttribute('min') || '';
+          } else {
+            el.value = '';
+          }
+        });
+
+        // Reset datalist (show placeholder) and make unique id
+        var datalist = clone.querySelector('datalist');
+        if(datalist){
+          datalist.innerHTML = '<option value=\"\">First select a supplier</option>';
+          var newId = 'items-datalist-' + Math.random().toString(36).substr(2, 9);
+          datalist.id = newId;
+          var inputList = clone.querySelector('input.item-input');
+          if(inputList) inputList.setAttribute('list', newId);
+        }
+
+        // Initialize supplier items for clone
+        clone.currentSupplierItems = [];
+
+        container.appendChild(clone);
+      }
+
+      var addBtn = document.getElementById('addItem');
+      if(addBtn){
+        addBtn.addEventListener('click', function(e){
+          e.preventDefault();
+          createItemBox();
+        });
+      }
+
+      // Delegate remove-item clicks (works for cloned items too)
+      document.addEventListener('click', function(e){
+        if(e.target && e.target.classList && e.target.classList.contains('remove-item')){
+          e.preventDefault();
+          var box = e.target.closest('.item-box');
+          if(box){
+            // Ensure at least one item-box remains
+            var container = document.getElementById('reqItems');
+            if(container && container.querySelectorAll('.item-box').length > 1){
+              box.remove();
+              // recalc totals if needed
+              if(typeof calculateGrandTotal === 'function') calculateGrandTotal();
+            } else {
+              // clear fields instead of removing if it's the last one
+              box.querySelectorAll('input, select, textarea').forEach(function(el){
+                if(el.tagName.toLowerCase() === 'select') el.selectedIndex = 0;
+                else if(el.type === 'hidden') el.value = '';
+                else el.value = '';
+              });
+            }
+          }
+        }
+      }, false);
+    })();
+
+    // Supplier-items data (use json_script to ensure valid JSON)
+    const supplierItems = (function(){
+      try{
+        var el = document.getElementById('supplier_items_json');
+        return el ? JSON.parse(el.textContent) : [];
+      }catch(err){
+        console.error('Failed to parse supplier_items JSON', err);
+        return [];
+      }
+    })();
+    const itemMap = {};
+
+    supplierItems.forEach(si => {
+      if (!itemMap[si.supplier_id]) itemMap[si.supplier_id] = [];
+      itemMap[si.supplier_id].push({
+        item_id: si.item_id,
+        name: `${si.item__name}${si.item__unit ? ` (${si.item__unit})` : ''}`,
+        unit_cost: si.item__unit_cost,
+        unit: si.item__unit,
+        category: si.item__category__name
+      });
+      console.log('Added to itemMap for supplier', si.supplier_id, ':', si.item__name);
+    });
+
+    console.log('itemMap:', JSON.stringify(itemMap));
+
+    // Add sample data for demo
+    if (!itemMap['1']) {
+      itemMap['1'] = [
+        {item_id:1, name:"Light Bulb", unit_cost:5, unit:"pcs", category:"Electronics"},
+        {item_id:2, name:"Paper A4", unit_cost:10, unit:"box", category:"Office"},
+        {item_id:3, name:"Pen", unit_cost:1, unit:"pcs", category:"Office"},
+        {item_id:4, name:"Bulb LED", unit_cost:8, unit:"pcs", category:"Electronics"}
+      ];
+    }
+    if (!itemMap['2']) {
+      itemMap['2'] = [
+        {item_id:5, name:"Screwdriver", unit_cost:15, unit:"pcs", category:"Tools"},
+        {item_id:6, name:"Hammer", unit_cost:20, unit:"pcs", category:"Tools"}
+      ];
+    }
+
+    console.log('Final itemMap:', JSON.stringify(itemMap));
+
+    // Set today's date in the date requested field
+    document.addEventListener('DOMContentLoaded', function(){
+      var today = new Date();
+      var dateStr = today.getFullYear() + '-' +
+                    String(today.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(today.getDate()).padStart(2, '0');
+      var dateField = document.getElementById('date-requested');
+      if(dateField) dateField.value = dateStr + ' ' + today.toLocaleTimeString();
+    });
+
+    // Handle supplier change to load items
+    document.addEventListener('change', function(e) {
+      if (e.target.classList.contains('supplier-select')) {
+        const supplierId = e.target.value;
+        const itemBox = e.target.closest('.item-box');
+        const datalist = itemBox.querySelector('datalist');
+
+        datalist.innerHTML = '';
+        itemBox.currentSupplierItems = itemMap[supplierId] || [];
+
+        // Show all items initially
+        itemBox.currentSupplierItems.forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.name;
+          option.setAttribute('data-item-id', item.item_id);
+          option.setAttribute('data-unit', item.unit);
+          option.setAttribute('data-cost', item.unit_cost);
+          option.setAttribute('data-category', item.category);
+          datalist.appendChild(option);
+        });
+      }
+    });
+
+    // Handle filter button click
+    document.addEventListener('click', function(e) {
+      if (e.target.classList.contains('filter-btn')) {
+        const itemBox = e.target.closest('.item-box');
+        if (!itemBox.currentSupplierItems) return;
+        const datalist = itemBox.querySelector('datalist');
+        const searchInput = itemBox.querySelector('.search-input');
+        const query = searchInput.value.trim().toLowerCase();
+
+        const filteredItems = itemBox.currentSupplierItems.filter(item =>
+          item.name.toLowerCase().includes(query)
+        );
+
+        datalist.innerHTML = '';
+        console.log('Query:', query, 'Filtered items length:', filteredItems.length);
+
+        filteredItems.forEach(item => {
+          const option = document.createElement('option');
+          option.value = item.name;
+          option.setAttribute('data-item-id', item.item_id);
+          option.setAttribute('data-unit', item.unit);
+          option.setAttribute('data-cost', item.unit_cost);
+          option.setAttribute('data-category', item.category);
+          datalist.appendChild(option);
+        });
+
+        // Focus the item input to show the dropdown
+        itemBox.querySelector('.item-input').focus();
+      }
+    });
+
+    // Handle item selection to auto-fill fields
+    document.addEventListener('change', function(e) {
+      if (e.target.classList.contains('item-input')) {
+        const value = e.target.value;
+        const itemBox = e.target.closest('.item-box');
+        if (!itemBox.currentSupplierItems) return;
+
+        const item = itemBox.currentSupplierItems.find(item => item.name === value);
+        if (item) {
+          itemBox.querySelector('.item-id-hidden').value = item.item_id;
+          itemBox.querySelector('.unit-select').value = item.unit || '';
+          itemBox.querySelector('.unit-cost-input').value = item.unit_cost || '';
+          itemBox.querySelector('.category-select').value = item.category || '';
+          calculateItemTotal(itemBox.querySelector('.quantity-input'));
+          calculateGrandTotal();
+        }
+      }
+    });
+  </script>
+</body>
+</html>

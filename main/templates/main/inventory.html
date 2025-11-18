@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Officer Dashboard</title>
+    <link rel="stylesheet" href="{% static 'main/inventory.css' %}">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <h3><a class="navbar-brand" href="#">
+                {% if employee %}
+                    {{ employee.last_name }}, {{ employee.first_name }}
+                {% else %}
+                    {% if user.is_authenticated %}
+                        {{ user.last_name }}, {{ user.first_name }}
+                    {% else %}
+                        Guest
+                    {% endif %}
+                {% endif %}
+            </a></h3>
+            <div>
+                <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <ul>
+                <li><h2 class="muted">Inventory</h2></li>
+                <li><a href="#" class="menu-link {% if request.GET.section != 'stock' %}active{% endif %}" data-section="dashboard">Dashboard</a></li>
+                <li><a href="#" class="menu-link {% if request.GET.section == 'stock' %}active{% endif %}" data-section="stock">Stock Management</a></li>
+                <li><a href="#" class="menu-link {% if request.GET.section == 'add-item' %}active{% endif %}" data-section="add-item">Add New Item</a></li>
+                <li><a href="#" class="menu-link {% if request.GET.section == 'reports' %}active{% endif %}" data-section="reports">Reports</a></li>
+            </ul>
+        </nav>
+
+        <!-- Content -->
+        <main class="content">
+            <!-- Dashboard -->
+            <section id="dashboard" class="content-section {% if request.GET.section != 'stock' %}active{% endif %}">
+                <div class="page-header">
+                    <h1>Inventory Management</h1>
+                    <p class="muted">Monitor stock levels and manage inventory</p>
+                </div>
+                
+                <div class="dashboard-stats">
+                    <div>
+                        <div class="stat-label">Total Items</div>
+                        <div class="stat-value">{{ total_items|default:0 }}</div>
+                    </div>
+                    <div>
+                        <div class="stat-label">Low Stock</div>
+                        <div class="stat-value">{{ low_stock|default:0 }}</div>
+                    </div>
+                    <div>
+                        <div class="stat-label">Pending Deliveries</div>
+                        <div class="stat-value">{{ pending_deliveries|default:0 }}</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Stock Management -->
+            <section id="stock" class="content-section {% if request.GET.section == 'stock' %}active{% endif %}">
+
+                <div class="page-header">
+                    <h1>Stock Management</h1>
+                    <p class="muted">Update and monitor stock levels</p>
+                </div>
+
+                <div class="filter-form">
+                    <form method="GET" action="">
+                        <input type="hidden" name="section" value="stock">
+                        <div class="form-grid three-cols">
+                            <div class="form-group">
+                                <input type="text" name="search_name" placeholder="Search by Item Name" value="{{ request.GET.search_name }}">
+                            </div>
+                            <div class="form-group">
+                                <select name="search_unit">
+                                    <option value="">All Units</option>
+                                    <option value="pcs" {% if request.GET.search_unit == "pcs" %}selected{% endif %}>Pieces</option>
+                                    <option value="box" {% if request.GET.search_unit == "box" %}selected{% endif %}>Box</option>
+                                    <option value="kg" {% if request.GET.search_unit == "kg" %}selected{% endif %}>Kilogram</option>
+                                    <option value="m" {% if request.GET.search_unit == "m" %}selected{% endif %}>Meter</option>
+                                    <option value="liter" {% if request.GET.search_unit == "liter" %}selected{% endif %}>Liter</option>
+                                    <option value="set" {% if request.GET.search_unit == "set" %}selected{% endif %}>Set</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <input type="number" name="search_id" placeholder="Search by Item ID" value="{{ request.GET.search_id }}">
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn">Filter</button>
+                            <a href="{% url 'inventory_dashboard' %}" class="btn" style="background:#6c757d">Clear</a>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card">
+                    {% if inventories %}
+                        <div class="table-responsive">
+                            <table class="inventory-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Description</th>
+                                        <th>Unit</th>
+                                        <th>Quantity On Hand</th>
+                                        <th>Branch</th>
+                                        <th>Unit Cost</th>
+                                        <th>Last Updated</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for inv in inventories %}
+                                    <tr>
+                                        <td>{{ inv.item.name }}</td>
+                                        <td>{{ inv.item.description }}</td>
+                                        <td>{{ inv.item.unit }}</td>
+                                        <td id="qty-{{ inv.id }}">{{ inv.stock_on_hand }}</td>
+                                        <td>{{ inv.branch.name }}</td>
+                                        <td>{{ inv.item.unit_cost }}</td>
+                                        <td>{{ inv.updated_at|date:"Y-m-d H:i" }}</td>
+                                        <td>
+                                            <button type="button" class="btn small" onclick="openOverride('{{ inv.inventory_id }}', '{{ inv.item.name }}', '{{ inv.stock_on_hand }}')">
+                                                Override
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            <h3>No items found</h3>
+                            <p>No approved items in inventory yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- Add Item -->
+            <section id="add-item" class="content-section">
+                <div class="page-header">
+                    <h1>Add New Item</h1>
+                    <p class="muted">Add a new item to the inventory</p>
+                </div>
+
+                <div class="card">
+                    <form method="POST" class="inventory-form">
+                        {% csrf_token %}
+                        
+                        <div class="form-grid two-cols">
+                            <div class="form-group">
+                                <label>Item Name <span class="required">*</span></label>
+                                <input type="text" name="item_name" id="item_name" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Quantity <span class="required">*</span></label>
+                                <input type="number" name="quantity" id="quantity" required>
+                            </div>
+                        </div>
+
+                        <div class="form-grid two-cols">
+                            <div class="form-group">
+                                <label>Unit of Measure <span class="required">*</span></label>
+                                <select name="unit_of_measure" id="unit_of_measure" required>
+                                    <option value="">-- Select Unit of Measure --</option>
+                                    <option value="pcs">Pieces</option>
+                                    <option value="box">Box</option>
+                                    <option value="kg">Kilogram</option>
+                                    <option value="m">Meter</option>
+                                    <option value="liter">Liter</option>
+                                    <option value="set">Set</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Unit Cost <span class="required">*</span></label>
+                                <input type="number" name="unit_cost" id="unit_cost" step="0.01" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Supplier(s) <span class="required">*</span></label>
+                            <select name="suppliers" id="suppliers" multiple required>
+                                {% for supplier in suppliers %}
+                                    <option value="{{ supplier.supplier_id }}">{{ supplier.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <small>Hold Ctrl (Windows) or Cmd (Mac) to select multiple suppliers</small>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Description</label>
+                            <textarea name="description" id="description"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Category <span class="required">*</span></label>
+                            <select name="category" id="category" required>
+                                <option value="">-- Select Category --</option>
+                                {% for category in categories %}
+                                    <option value="{{ category.category_id }}">{{ category.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn">Add Item</button>
+                        </div>
+
+                        {% if messages %}
+                            <div class="messages">
+                                {% for message in messages %}
+                                    <div class="message success">{{ message }}</div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </form>
+                </div>
+            </section>
+
+            <!-- Reports -->
+            <section id="reports" class="content-section">
+                <div class="page-header">
+                    <h1>Reports</h1>
+                    <p class="muted">Generate stock and requisition reports</p>
+                </div>
+
+                <div class="card">
+                    <p class="muted">Reports feature coming soon.</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Override Modal -->
+    <div id="overrideModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Override Stock</h2>
+                <span class="close" onclick="closeOverride()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="modal-info">
+                    <p><strong>Item:</strong> <span id="modalItemName"></span></p>
+                    <p><strong>Current Stock:</strong> <span id="modalCurrentStock"></span></p>
+                </div>
+
+                <form method="POST" action="{% url 'override_stock' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="inventory_id" id="modalInventoryId">
+                    
+                    <div class="form-group">
+                        <label>New Quantity <span class="required">*</span></label>
+                        <input type="number" name="new_quantity" id="newQuantity" min="0" required>
+                    </div>
+
+                    <div class="modal-actions">
+                        <button type="button" class="btn" onclick="closeOverride()" style="background:#6c757d">Cancel</button>
+                        <button type="submit" class="btn">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'main/inventory.js' %}"></script>
+</body>
+</html>
