@@ -1,0 +1,555 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Staff Dashboard</title>
+  <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+  <link rel="stylesheet" href="{% static 'main/staff.css' %}">
+  <!-- Font Awesome (icons) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+
+  <style>
+    /* Small overrides to fit staff into superadmin layout */
+    .topbar{background:#111;color:#fff;padding:12px 20px}
+    .topbar .brand{font-weight:700}
+    .user-area{float:right}
+    .layout{display:flex}
+    .sidebar{width:220px;background:#fff;padding:20px;min-height:100vh}
+    .sidebar ul{list-style:none;padding:0}
+    .sidebar li.logo{font-weight:700;margin-bottom:12px}
+    .sidebar a{display:block;padding:8px;border-radius:6px;color:#333;text-decoration:none}
+    .sidebar a.active, .sidebar a:hover{background:#007bff;color:#fff}
+    .main{flex:1;padding:20px;background:#f5f7fa;min-height:100vh}
+    .page-header h1{margin:0}
+    .stats{display:flex;gap:16px;margin-top:16px}
+    .stats .card{flex:1}
+
+    /* Requisition list */
+    .list-item{background:#fff;border:1px solid #e6e9ee;padding:12px;border-radius:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+    .item-meta{color:#6b7280;font-size:0.9rem}
+    .status{padding:4px 8px;border-radius:20px;font-size:0.85rem}
+    .status.pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+    .status.approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+    .status.rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+
+    /* Create requisition form */
+    .req-form{background:#fff;padding:16px;border-radius:8px;border:1px solid #ececec}
+    .req-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .req-row{display:grid;grid-template-columns:1fr 120px 120px 60px;gap:8px;align-items:center}
+    .req-row select,.req-row input{padding:8px;border:1px solid #ccc;border-radius:6px}
+    .small-btn{padding:6px 10px;border-radius:6px;text-decoration:none;background:#007bff;color:#fff}
+    .muted{color:#6b7280}
+
+    /* hidden pages handled by .page */
+    .page{display:none}
+    .page.active{display:block}
+
+    @media (max-width:800px){
+      .req-row{grid-template-columns:1fr}
+      .sidebar{display:none}
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar (superadmin style) -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <h3><a class="navbar-brand" href="#">{% if employee %}
+            {{ employee.last_name }}, {{ employee.first_name }}
+          {% else %}
+            {% if user.is_authenticated %}
+              {{ user.last_name }}, {{ user.first_name }}
+            {% else %}
+              Guest
+            {% endif %}
+          {% endif %}</a></h3>
+      <div>
+        <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main-container">
+    <!-- Sidebar (uses same classes as superadmin) -->
+    <nav class="sidebar">
+      <ul>
+        <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+        <br>
+        <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-home" style="width:18px;"></i> Dashboard</a></li>
+        <li><a href="#" data-page="create-requisition"><i class="fas fa-file-alt" style="width:18px;"></i> Create Requisition</a></li>
+        <li><a href="#" data-page="my-requests"><i class="fas fa-list" style="width:18px;"></i> My Requests</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+
+      <!-- Dashboard -->
+      <section id="dashboard" class="page active">
+        <h1>System Overview</h1>
+        <p class="lead">Create and track your requisitions</p>
+
+        <div class="dashboard-stats">
+          <div class="card">
+            <div class="stat-label">Total Requests</div>
+            <div class="stat-value">{{ total_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value">{{ pending_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Approved</div>
+            <div class="stat-value">{{ approved_requests|default:0 }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h5>Quick Actions</h5>
+          <a href="#" class="btn btn-primary" data-page="create-requisition">Create Requisition</a>
+          <a href="#" class="btn btn-secondary" data-page="my-requests">My Requests</a>
+        </div>
+
+        <div class="dashboard-panels">
+          <div class="recent_activities" style="flex:1">
+            <h5>Recent Requisitions</h5>
+            <div class="list" style="margin-top:12px">
+              {% if requisitions and requisitions|length > 0 %}
+                {% for req in requisitions %}
+                  <div class="list-item">
+                    <div>
+                      <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.remarks|default:'No title' }}</div>
+                      <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                    </div>
+                    <div>
+                      <a class="btn" href="#">Details</a></div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <div class="empty">No recent requisitions found.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="user_role_distribution" style="width:360px">
+            <h5>Branch Inventory Snapshot</h5>
+            <div style="margin-top:12px">
+              {% if inventory and inventory|length > 0 %}
+                <table style="width:100%;border-collapse:collapse">
+                  <thead>
+                    <tr><th style="text-align:left">Item</th><th style="text-align:right">Qty</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for inv in inventory|slice:":6" %}
+                      <tr>
+                        <td style="padding:6px 0">{{ inv.item.item_name }}</td>
+                        <td style="padding:6px 0;text-align:right">{{ inv.quantity }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              {% else %}
+                <div class="muted">No inventory data available for this branch.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+<!-- Create Requisition Page -->
+<section id="create-requisition" class="page">
+  <div class="page-header">
+    <h1><i class="fas fa-file-alt"></i> Create Requisition</h1>
+    <p class="muted">Fill in the requisition details below and submit for approval.</p>
+  </div>
+
+  <form method="POST" action="{% url 'create_requisition' %}" id="requisitionForm" class="requisition-form">
+    {% csrf_token %}
+    <input type="hidden" name="branch_id" value="{{ branch_id }}">
+    <input type="hidden" name="requested_by" value="{{ employee.employee_id }}">
+
+    <!-- Requester Information -->
+    <div class="card form-section">
+      <h3 class="section-title">Requester Information</h3>
+      <div class="form-grid three-cols">
+        <div class="form-group">
+          <label>Requester Name</label>
+          <input type="text" name="requester_name" value="{% if employee %}{{ employee.first_name }} {{ employee.last_name }}{% else %}{{ user.username }}{% endif %}" readonly class="readonly">
+        </div>
+        
+        <div class="form-group">
+          <label>Department/Branch</label>
+          <input type="text" name="department_branch" value="{% if employee %}{{ employee.branch.name }}{% else %}—{% endif %}" readonly class="readonly">
+        </div>
+        
+        <div class="form-group">
+          <label>Date Requested</label>
+          <input type="text" name="date_requested" id="date-requested" readonly class="readonly">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Priority Level</label>
+        <select name="priority_level" required>
+          <option value="">Select priority level</option>
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Requisition Details -->
+    <div class="card form-section">
+      <h3 class="section-title">Requisition Details</h3>
+      <div class="form-group">
+        <label>Requisition Title <span class="required">*</span></label>
+        <input type="text" name="remarks" placeholder="Enter requisition title" required>
+      </div>
+
+      <div class="form-group">
+        <label>Requisition Description/Purpose <span class="required">*</span></label>
+        <textarea name="description" placeholder="Describe the purpose of this requisition" required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Date Needed <span class="required">*</span></label>
+        <input type="date" name="needed_by" required>
+      </div>
+    </div>
+
+    <!-- Requested Items -->
+    <div class="card form-section">
+      <h3 class="section-title">Requested Items</h3>
+      <div id="reqItems" class="items-container">
+        <div class="item-box">
+          <div class="form-grid four-cols">
+            <div class="form-group">
+              <label>Supplier <span class="required">*</span></label>
+              <div class="supplier-dropdown">
+                <input type="text" placeholder="Search supplier..." class="supplier-search" autocomplete="off" />
+                <input type="hidden" name="supplier_id[]" class="supplier-id-hidden" required />
+                <div class="supplier-search-results" style="display:none;">
+                  <table class="supplier-table">
+                    <thead>
+                      <tr><th style="text-align:left">Supplier</th><th style="text-align:left">Contact</th><th style="text-align:left">Email</th></tr>
+                    </thead>
+                    <tbody>
+                      {% for supplier in suppliers %}
+                      <tr class="supplier-row"
+                          data-id="{{ supplier.supplier_id }}"
+                          data-name="{{ supplier.name|escapejs }}"
+                          data-contact="{{ supplier.contact_person|default:''|escapejs }}"
+                          data-email="{{ supplier.email|default:''|escapejs }}">
+                        <td>{{ supplier.name }}</td>
+                        <td>{{ supplier.contact_person }}</td>
+                        <td>{{ supplier.email }}</td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                  <div class="supplier-no-results" style="display:none;padding:10px;color:#666;">No suppliers found.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Item Selection Area -->
+            <div class="form-group" style="grid-column: span 3;">
+              <label>Available Items</label>
+              <div class="items-table-container" style="display: none;">
+                <div class="items-search" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                  <div style="display: flex; align-items: center;">
+                    <input type="text" placeholder="Search items..." class="items-search-input" style="width: 200px; padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
+                    <button type="button" class="btn small filter-items-btn" style="margin-left: 8px;">Search</button>
+                  </div>
+                  <button type="button" class="btn primary add-another-item-btn" style="display: none;">
+                    + Add Another Item
+                  </button>
+                </div>
+                <div class="items-table-wrapper" style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px;">
+                  <table class="items-table" style="width: 100%; border-collapse: collapse;">
+                    <thead style="background: #f7f9fb; position: sticky; top: 0;">
+                      <tr>
+                        <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Item Name</th>
+                        <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Category</th>
+                        <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Unit</th>
+                        <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: right;">Unit Cost</th>
+                        <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: center;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody class="items-table-body">
+                      <!-- Items will be populated here -->
+                    </tbody>
+                  </table>
+                  <div class="items-no-results" style="padding: 20px; text-align: center; color: #666; display: none;">
+                    No items available for this supplier.
+                  </div>
+                </div>
+              </div>
+              <div class="items-not-selected" style="padding: 10px; text-align: center; color: #666;">
+                Please select a supplier first to view available items.
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Item Details -->
+          <div class="selected-item-details" style="display: none;">
+            <div class="selected-item-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+              <h4 style="margin: 0;">Selected Item Details</h4>
+              <div>
+                <button type="button" class="btn small change-item-btn" style="margin-right: 8px;">Change Item</button>
+                <button type="button" class="btn primary add-another-from-supplier-btn">+ Add Another Item</button>
+              </div>
+            </div>
+            
+            <div class="form-grid four-cols">
+              <div class="form-group">
+                <label>Selected Item <span class="required">*</span></label>
+                <input type="text" class="item-input readonly" readonly>
+                <input type="hidden" name="item_id[]" class="item-id-hidden">
+              </div>
+
+              <div class="form-group">
+                <label>Category</label>
+                <input type="text" class="category-input readonly" readonly>
+                <input type="hidden" name="category[]" class="category-hidden">
+              </div>
+
+              <div class="form-group">
+                <label>Quantity <span class="required">*</span></label>
+                <input type="number" name="quantity[]" min="1" value="1" class="quantity-input" required>
+              </div>
+
+              <div class="form-group">
+                <label>Unit of Measurement</label>
+                <input type="text" class="unit-input readonly" readonly>
+                <input type="hidden" name="unit[]" class="unit-hidden">
+              </div>
+            </div>
+
+            <div class="form-grid three-cols">
+              <div class="form-group">
+                <label>Estimated Unit Cost ($)</label>
+                <input type="number" name="unit_cost[]" value="0" step="0.01" class="unit-cost-input readonly" readonly>
+              </div>
+
+              <div class="form-group">
+                <label>Total Cost ($)</label>
+                <input type="text" name="total_cost[]" class="readonly total-cost" readonly value="0.00">
+              </div>
+
+              <div class="form-group">
+                <label>&nbsp;</label>
+                <!-- Buttons moved to header -->
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Item Description/Purpose</label>
+              <textarea name="specifications[]" placeholder="Why do you need this specific item?"></textarea>
+            </div>
+          </div>
+
+          <a href="#" class="remove-item">Remove Item</a>
+        </div>
+      </div>
+
+      <div class="add-item-btn">
+        <button id="addItem" type="button" class="btn small">+ Add New Item Box</button>
+      </div>
+
+      <div class="total-estimated">
+        <strong>Total Estimated Cost:</strong> <span id="grandTotal">$0.00</span>
+      </div>
+    </div>
+
+    <!-- Hidden fields for compatibility -->
+    <input type="hidden" name="justification" value="">
+    <input type="hidden" name="notes" value="">
+
+    <div class="form-actions">
+      <button type="button" class="btn secondary">Save as Draft</button>
+      <button type="submit" class="btn primary">Submit Requisition</button>
+    </div>
+  </form>
+</section>
+
+<!-- Summary Modal -->
+<div id="summaryModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Requisition Summary</h2>
+      <span class="close">&times;</span>
+    </div>
+    <div class="modal-body">
+      <div class="summary-section">
+        <h3>Requisition Information</h3>
+        <div class="summary-grid">
+          <div class="summary-item">
+            <strong>Requested By:</strong>
+            <span id="summary-requester"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Status:</strong>
+            <span id="summary-status">Pending</span>
+          </div>
+          <div class="summary-item">
+            <strong>Date Requested:</strong>
+            <span id="summary-date-requested"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Priority Level:</strong>
+            <span id="summary-priority"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Requisition Title:</strong>
+            <span id="summary-title"></span>
+          </div>
+          <div class="summary-item">
+            <strong>Date Needed:</strong>
+            <span id="summary-date-needed"></span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="summary-section">
+        <h3>Requested Items</h3>
+        <div id="summary-items" class="summary-items">
+          <!-- Items will be populated here -->
+        </div>
+      </div>
+      
+      <div class="summary-section">
+        <div class="summary-total">
+          <strong>Total Estimated Cost:</strong> <span id="summary-total-cost">$0.00</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn secondary" id="editRequisition">Edit Requisition</button>
+      <button type="button" class="btn primary" id="confirmSubmit">Confirm Submission</button>
+    </div>
+  </div>
+</div>
+
+      <!-- My Requests -->
+      <section id="my-requests" class="page">
+        <h1>My Requests</h1>
+        <p class="muted">All requisitions you submitted.</p>
+
+        <div class="card">
+          <div class="list">
+            {% if my_requisitions and my_requisitions|length > 0 %}
+              {% for req in my_requisitions %}
+                <div class="list-item">
+                  <div>
+                    <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.remarks|default:'No title' }}</div>
+                    <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                  </div>
+                  <div>
+                    <a class="btn" href="#">Details</a>
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty">You have not submitted any requisitions yet.</div>
+            {% endif %}
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+    {% if supplier_items %}
+    {{ supplier_items|json_script:"supplier_items_json" }}
+    {% else %}
+      <script id="supplier_items_json" type="application/json">[]</script>
+    {% endif %}
+
+  
+  <script src="{% static 'main/superadmin.js' %}"></script>
+  <script src="{% static 'main/staff.js' %}"></script>
+  <script>
+    // Page switching (same pattern used in superadmin.js, included here for safety)
+    document.querySelectorAll('[data-page]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        var page = el.getAttribute('data-page');
+        // set active on sidebar links
+        document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+        el.classList.add('active');
+        // hide pages
+        document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+        var target = document.getElementById(page);
+        if(target) target.classList.add('active');
+        // scroll to top of content
+        window.scrollTo(0,0);
+      });
+    });
+
+    // Add/remove requisition rows
+    function createRow(){
+      var container = document.getElementById('reqRows');
+      var row = document.createElement('div');
+      row.className = 'req-row';
+      row.innerHTML = `
+        <select name="item_id[]" class="item-select" required>
+          <option value="">-- select item --</option>
+          {% for item in items %}
+            <option value="{{ item.item_id }}" data-unit="{{ item.unit }}">{{ item.item_name }} ({{ item.unit }})</option>
+          {% endfor %}
+        </select>
+        <input type="number" name="quantity[]" min="1" placeholder="Qty" required>
+        <input type="text" name="unit[]" class="unit-field" placeholder="Unit" readonly>
+        <a href="#" class="remove-row" title="Remove">✕</a>
+      `;
+      container.appendChild(row);
+    }
+
+    document.getElementById('addRow').addEventListener('click', function(e){
+      e.preventDefault();
+      createRow();
+    });
+
+    // delegate remove and unit autofill
+    document.getElementById('reqRows').addEventListener('click', function(e){
+      if(e.target.classList.contains('remove-row')){
+        e.preventDefault();
+        var row = e.target.closest('.req-row');
+        if(row) row.remove();
+      }
+    });
+
+    document.getElementById('reqRows').addEventListener('change', function(e){
+      if(e.target.classList.contains('item-select')){
+        var opt = e.target.selectedOptions[0];
+        var unit = opt ? opt.getAttribute('data-unit') : '';
+        var row = e.target.closest('.req-row');
+        if(row) row.querySelector('.unit-field').value = unit || '';
+      }
+    });
+
+    // ensure at least one row on load
+    (function(){
+      var rows = document.querySelectorAll('.req-row');
+      if(rows.length === 0) createRow();
+    })();
+
+    // Set today's date in the date requested field
+    document.addEventListener('DOMContentLoaded', function(){
+      var today = new Date();
+      var dateStr = today.getFullYear() + '-' + 
+                    String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+                    String(today.getDate()).padStart(2, '0');
+      var dateField = document.getElementById('date-requested');
+      if(dateField) dateField.value = dateStr + ' ' + today.toLocaleTimeString();
+    });
+  </script>
+</body>
+</html>
