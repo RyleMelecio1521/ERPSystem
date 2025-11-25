@@ -6,3 +6,4 @@ from .manager_views import *
 from .inventory_officer_dashboard import *
 from .PO_views import *
 from .superadmin_views import *
+from .document_views import *

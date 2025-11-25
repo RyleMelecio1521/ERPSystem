@@ -26,9 +26,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const requisitionSelect = document.getElementById('requisitionSelect');
     if (requisitionSelect) {
         requisitionSelect.addEventListener('change', function() {
-            const reqId = this.value;
-            if (reqId) {
-                fetchRequisitionItems(reqId);
+            updateSelectedRequisitions();
+            const selectedReqs = Array.from(this.selectedOptions).map(opt => opt.value);
+            if (selectedReqs.length > 0) {
+                fetchRequisitionItems(selectedReqs);
             } else {
                 resetOrderSummary();
             }
@@ -49,22 +50,44 @@ document.addEventListener("DOMContentLoaded", () => {
     if (purchaseOrderForm) {
         purchaseOrderForm.addEventListener('submit', function(e) {
             // Add any final validation here
-            const requisitionId = document.getElementById('requisitionSelect').value;
-            if (!requisitionId) {
+            const requisitionSelect = document.getElementById('requisitionSelect');
+            const selectedReqs = Array.from(requisitionSelect.selectedOptions).map(opt => opt.value);
+            if (selectedReqs.length === 0) {
                 e.preventDefault();
-                alert('Please select an approved requisition');
+                alert('Please select at least one approved requisition');
                 return false;
             }
         });
     }
 });
 
-// Fetch requisition items via AJAX
-function fetchRequisitionItems(requisitionId) {
-    // Show loading state
-    document.getElementById('orderSummary').innerHTML = '<div class="empty">Loading items...</div>';
+// Update selected requisitions display
+function updateSelectedRequisitions() {
+    const requisitionSelect = document.getElementById('requisitionSelect');
+    const selectedReqsContainer = document.getElementById('selectedRequisitions');
+    const selectedReqsList = document.getElementById('selectedReqsList');
     
-    fetch(`/api/get_requisition_items/?req_id=${requisitionId}`, {
+    const selectedReqs = Array.from(requisitionSelect.selectedOptions);
+    
+    if (selectedReqs.length > 0) {
+        selectedReqsContainer.style.display = 'block';
+        selectedReqsList.innerHTML = selectedReqs.map(opt => 
+            `<div style="padding: 4px 8px; background: #e8f4fd; margin: 2px 0; border-radius: 4px;">${opt.text}</div>`
+        ).join('');
+    } else {
+        selectedReqsContainer.style.display = 'none';
+    }
+}
+
+// Fetch requisition items via AJAX for multiple requisitions
+function fetchRequisitionItems(requisitionIds) {
+    // Show loading state
+    document.getElementById('orderSummary').innerHTML = '<div class="empty">Loading items from selected requisitions...</div>';
+    
+    // Convert array to comma-separated string for URL
+    const reqIdsParam = requisitionIds.join(',');
+    
+    fetch(`/api/get_requisition_items/?req_ids=${reqIdsParam}`, {
         headers: { 
             'X-Requested-With': 'XMLHttpRequest',
             'X-CSRFToken': getCookie('csrftoken')
@@ -103,6 +126,20 @@ function populateOrderSummary(data) {
 
     let html = '';
 
+    // Add requisition summary
+    html += `
+        <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <strong>Selected Requisitions:</strong>
+                <strong>${data.requisitions_count || 1} requisitions</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+                <strong>Total Items:</strong>
+                <strong>${data.total_items || 0} items</strong>
+            </div>
+        </div>
+    `;
+
     // Iterate through each supplier group
     Object.entries(data.supplier_groups).forEach(([supplierId, supplierData]) => {
         const supplier = supplierData.supplier;
@@ -116,8 +153,9 @@ function populateOrderSummary(data) {
                     <div style="font-weight: bold; color: #27ae60;">Supplier Total: $<span class="supplier-total">0.00</span></div>
                 </div>
                 <div class="supplier-items">
-                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
+                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
                         <div>Item Name</div>
+                        <div style="text-align: center;">Requisition</div>
                         <div style="text-align: center;">Quantity</div>
                         <div style="text-align: center;">Unit Cost</div>
                         <div style="text-align: right;">Total Cost</div>
@@ -131,8 +169,9 @@ function populateOrderSummary(data) {
             supplierTotal += itemTotal;
 
             html += `
-                <div class="supplier-item" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div class="supplier-item" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
                     <div style="font-weight: 500;">${item.item.name}</div>
+                    <div style="text-align: center; font-size: 12px; color: #666;">Req #${item.requisition_id}</div>
                     <div style="text-align: center;">${quantity} ${item.item.unit || 'units'}</div>
                     <div style="text-align: center;">$${unitCost.toFixed(2)}</div>
                     <div style="text-align: right; font-weight: 600;">$${itemTotal.toFixed(2)}</div>
@@ -173,8 +212,9 @@ function populateOrderSummary(data) {
 
 // Reset order summary
 function resetOrderSummary() {
-    document.getElementById('orderSummary').innerHTML = '<div class="empty">Select a requisition to see items.</div>';
+    document.getElementById('orderSummary').innerHTML = '<div class="empty">Select requisitions to see items grouped by supplier.</div>';
     document.getElementById('totalAmount').textContent = '$0.00';
+    document.getElementById('selectedRequisitions').style.display = 'none';
 }
 
 // Save as draft functionality

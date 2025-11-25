@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
 from django.contrib.auth.models import User
+from django.utils import timezone
+
 
 
 class Profile(models.Model):
@@ -183,31 +185,56 @@ class Inventory(models.Model):
 
 class Requisition(models.Model):
     requisition_id = models.AutoField(primary_key=True)
-    status = models.CharField(max_length=50, default='Pending')   # e.g., Pending, Approved, Rejected
+    title = models.CharField(max_length=255, blank=True, null=True)
+    status = models.CharField(max_length=50, default='Pending')   # e.g., Pending, Approved, Rejected, Edited
     remarks = models.TextField(blank=True, null=True)
     priority_level = models.CharField(max_length=20, default='')
     needed_by = models.DateField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     approved_at = models.DateTimeField(blank=True, null=True)
     approved_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='approved_requisitions')
-    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name='requisitions')  # fix: requisition references branch
+    branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name='requisitions')
     requested_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='requested_requisitions')
+
+    total_cost = models.DecimalField(
+        max_digits=14, 
+        decimal_places=2, 
+        default=0.00,
+        verbose_name="Total Cost"
+    )
     
     is_deleted = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(blank=True, null=True)
     deleted_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='deleted_requisitions')
     deletion_reason = models.TextField(blank=True, null=True)
     
+    # UPDATED FIELD NAMES FOR MANAGER EDITS
+    manager_notes = models.TextField(blank=True, null=True, verbose_name="Manager Edit Notes")
+    edited_by_manager = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='edited_requisitions_by_manager')
+    edited_at = models.DateTimeField(blank=True, null=True)
+    edit_history = models.JSONField(default=list, blank=True, null=True, verbose_name="Edit History")
     def __str__(self):
         return f"Requisition-{self.requisition_id} ({self.branch.name})"
     
     @property
-    def total_cost(self):
+    def calculated_total(self):
+        """Calculate total cost from items (read-only) - for backward compatibility"""
         total = 0
-        for item in self.items.all():
-            item_cost = item.quantity_requested * item.item.unit_cost
-            total += item_cost
+        if self.pk:  # Only calculate if instance has been saved
+            for item in self.items.all():
+                item_cost = item.quantity_requested * item.item.unit_cost
+                total += item_cost
         return total
+    
+    def save(self, *args, **kwargs):
+        # Auto-generate title if not provided
+        if not self.title:
+            if self.requisition_id:
+                self.title = f"Requisition #{self.requisition_id}"
+            else:
+                self.title = "New Requisition"
+        
+        super().save(*args, **kwargs)
 
 
 class RequisitionItem(models.Model):
@@ -263,6 +290,30 @@ class PurchaseOrderItem(models.Model):
 
     def __str__(self):
         return f"POItem-{self.po_item_id} {self.item.name} x {self.quantity_ordered}"
+    
+class POLog(models.Model):
+    ACTION_CHOICES = [
+        ('Created', 'Created'),
+        ('Edited', 'Edited'),
+        ('Approved', 'Approved'),
+        ('Ordered', 'Ordered'),
+        ('Completed', 'Completed'),
+        ('Cancelled', 'Cancelled'),
+    ]
+
+    log_id = models.AutoField(primary_key=True)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='logs')
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    action_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, related_name='po_logs')
+    description = models.TextField(blank=True, null=True)
+    changes = models.JSONField(default=dict, blank=True)  # Store what was changed
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"PO-{self.purchase_order.po_id} {self.action} by {self.action_by}"
+
+    class Meta:
+        ordering = ['-created_at']
 
 
 class Receiving(models.Model):
@@ -332,37 +383,93 @@ class ReturnItem(models.Model):
         return f"ReturnItem-{self.return_item_id} {self.item.name}"
 
 
-class DocumentFile(models.Model):
-    document_file_id = models.AutoField(primary_key=True)
-    file_name = models.CharField(max_length=512)
-    file = models.FileField(upload_to='documents/')
-    file_type = models.CharField(max_length=100, blank=True, null=True)
-    category = models.CharField(max_length=100, blank=True, null=True)
-    year = models.PositiveIntegerField(blank=True, null=True)
-    document_type = models.CharField(max_length=100, blank=True, null=True)
-    description = models.TextField(blank=True, null=True)
-    file_size = models.PositiveIntegerField(blank=True, null=True)  # store bytes
-    is_active = models.BooleanField(default=True)
+class TempAccess(models.Model):
+    access_id = models.AutoField(primary_key=True)
+    access_name = models.CharField(max_length=100)
+    
+    def __str__(self):
+        return self.access_name
+
+class Document(models.Model):
+    # Optional explicit DOC_ID if needed
+    doc_id = models.CharField(max_length=50, unique=True, blank=True, null=True)
+
+    # Auto-generated DOC_CODE
+    doc_name = models.CharField(max_length=50, unique=True)  # (category abbreviation)-(YYYYMMDD)-(sequential number)
+
+    # Document category
+    DOC_CATEGORY_CHOICES = [
+        ("Contracts", "Contracts"),
+        ("Invoices", "Invoices"),
+        ("Purchase Orders", "Purchase Orders"),
+        ("HR Documents", "HR Documents"),
+        ("Financial Reports", "Financial Reports"),
+        ("Memorandum", "Memorandum"),
+        ("Letters", "Letters"),
+        ("Receipts", "Receipts"),
+        ("Legal Documents", "Legal Documents"),
+        ("Client Files", "Client Files"),
+        ("Project Documents", "Project Documents"),
+        ("Policies & Procedures", "Policies & Procedures"),
+    ]
+    doc_category = models.CharField(max_length=50, choices=DOC_CATEGORY_CHOICES)
+
+    # Document date
+    doc_date = models.DateField()
+
+    # File upload
+    doc_file = models.FileField(upload_to='documents/')
+
+    # Auto-filled fields
+    doc_path = models.CharField(max_length=500, blank=True)
+    doc_size = models.CharField(max_length=20, blank=True)
+
+    # Physical location
+    doc_location = models.CharField(max_length=200, blank=True)
+
+    # Status
+    STATUS_CHOICES = [
+        ("Archived", "Archived"),
+        ("For Review", "For Review"),
+        ("Rejected", "Rejected"),
+        ("Approved", "Approved"),
+    ]
+    doc_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="For Review")
+
+    # Timestamps
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    uploaded_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='uploaded_documents')
-    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='documents')
+
+    # Relationships - using your existing Employee model
+    uploaded_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, related_name="uploads")
+    approved_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name="approvals")
+
+    doc_access = models.ForeignKey(
+        TempAccess,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    def save(self, *args, **kwargs):
+        # Auto fill path and size from uploaded file
+        if self.doc_file:
+            self.doc_path = self.doc_file.name
+            self.doc_size = f"{self.doc_file.size / 1024:.2f} KB"
+            
+        # Auto-generate doc_name if not provided
+        if not self.doc_name:
+            category_abbr = ''.join(word[0] for word in self.doc_category.split()[:3]).upper()
+            date_str = self.doc_date.strftime('%Y%m%d') if self.doc_date else timezone.now().strftime('%Y%m%d')
+            sequential = Document.objects.filter(
+                doc_category=self.doc_category,
+                doc_date=self.doc_date
+            ).count() + 1
+            self.doc_name = f"{category_abbr}-{date_str}-{sequential:03d}"
+            
+        super().save(*args, **kwargs)
 
     def __str__(self):
-        return self.file_name
-
-
-class DocumentTracking(models.Model):
-    document_tracking_id = models.AutoField(primary_key=True)
-    action = models.CharField(max_length=50)  # e.g., UPLOAD, DELETE, ADD, VIEW
-    remarks = models.TextField(blank=True, null=True)
-    document_file = models.ForeignKey(DocumentFile, on_delete=models.CASCADE, related_name='trackings')
-    performed_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='document_actions')
-    branch = models.ForeignKey(Branch, null=True, blank=True, on_delete=models.SET_NULL, related_name='document_trackings')
-    performed_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.action} on {self.document_file.file_name} by {self.performed_by}"
-
+        return f"{self.doc_name} - {self.doc_category}"
 
 class StockOverrideRequest(models.Model):
     inventory = models.ForeignKey(Inventory, on_delete=models.CASCADE)

@@ -147,31 +147,17 @@ document.addEventListener('DOMContentLoaded', function() {
   });
   
   // Form submission
-  document.getElementById('requisitionForm').addEventListener('submit', function(e) {
-    e.preventDefault();
+  document.getElementById('requisitionForm')?.addEventListener('submit', function(e) {
+  e.preventDefault();
+  
+  // Validate the form first
+  if (!validateRequisitionForm()) {
+    return;
+  }
 
-    // Validate that at least one item is selected with quantity > 0
-    const itemBoxes = document.querySelectorAll('.item-box');
-    let hasValidItems = false;
-
-    itemBoxes.forEach(box => {
-      const itemIdEl = box.querySelector('.item-id-hidden');
-      const qtyEl = box.querySelector('.quantity-input');
-      const itemId = itemIdEl ? itemIdEl.value.trim() : '';
-      const quantity = qtyEl ? parseFloat(qtyEl.value) : 0;
-      if (itemId && quantity && quantity > 0) {
-        hasValidItems = true;
-      }
-    });
-
-    if (!hasValidItems) {
-      alert('Please add at least one item to the requisition.');
-      return;
-    }
-
-    // All good — show confirmation modal
-    showSummaryModal();
-  });
+  // All good — show confirmation modal
+  showSummaryModal();
+});
   
   // Modal functionality
   const modal = document.getElementById('summaryModal');
@@ -531,11 +517,15 @@ function calculateGrandTotal() {
 }
 
 function showSummaryModal() {
-  // Populate modal with form data
+  // Populate modal with form data - USING CORRECT FIELD NAMES
   document.getElementById('summary-requester').textContent = document.querySelector('input[name="requester_name"]').value;
   document.getElementById('summary-date-requested').textContent = document.getElementById('date-requested').value;
   document.getElementById('summary-priority').textContent = document.querySelector('select[name="priority_level"]').options[document.querySelector('select[name="priority_level"]').selectedIndex].text;
-  document.getElementById('summary-title').textContent = document.querySelector('input[name="remarks"]').value;
+  
+  // USE THE ACTUAL TITLE FIELD
+  const titleInput = document.querySelector('input[name="title"]');
+  document.getElementById('summary-title').textContent = titleInput ? titleInput.value : 'No title provided';
+  
   document.getElementById('summary-date-needed').textContent = document.querySelector('input[name="needed_by"]').value;
   
   // Populate items
@@ -555,27 +545,108 @@ function showSummaryModal() {
   
   // Add items
   let totalCost = 0;
+  let hasValidItems = false;
+  
   document.querySelectorAll('.item-box').forEach(itemBox => {
-    const itemName = itemBox.querySelector('.item-input').value || 'No item selected';
-    const quantity = itemBox.querySelector('.quantity-input').value;
-    const unitCost = parseFloat(itemBox.querySelector('.unit-cost-input').value).toFixed(2);
-    const itemTotal = parseFloat(itemBox.querySelector('.total-cost').value).toFixed(2);
+    const itemIdEl = itemBox.querySelector('.item-id-hidden');
+    const itemNameEl = itemBox.querySelector('.item-input');
+    const quantityEl = itemBox.querySelector('.quantity-input');
+    const unitCostEl = itemBox.querySelector('.unit-cost-input');
+    const totalCostEl = itemBox.querySelector('.total-cost');
     
-    totalCost += parseFloat(itemTotal);
+    const itemId = itemIdEl ? itemIdEl.value.trim() : '';
+    const itemName = itemNameEl ? itemNameEl.value : 'No item selected';
+    const quantity = quantityEl ? quantityEl.value : '0';
+    const unitCost = unitCostEl ? parseFloat(unitCostEl.value).toFixed(2) : '0.00';
+    const itemTotal = totalCostEl ? parseFloat(totalCostEl.value).toFixed(2) : '0.00';
     
-    const itemRow = document.createElement('div');
-    itemRow.className = 'summary-item-row';
-    itemRow.innerHTML = `
-      <div>${itemName}</div>
-      <div>${quantity}</div>
-      <div>$${unitCost}</div>
-      <div>$${itemTotal}</div>
-    `;
-    summaryItems.appendChild(itemRow);
+    // Only show items that have been selected
+    if (itemId && quantity && parseFloat(quantity) > 0) {
+      hasValidItems = true;
+      totalCost += parseFloat(itemTotal);
+      
+      const itemRow = document.createElement('div');
+      itemRow.className = 'summary-item-row';
+      itemRow.innerHTML = `
+        <div>${itemName}</div>
+        <div>${quantity}</div>
+        <div>$${unitCost}</div>
+        <div>$${itemTotal}</div>
+      `;
+      summaryItems.appendChild(itemRow);
+    }
   });
+  
+  // Show warning if no valid items
+  if (!hasValidItems) {
+    const warningRow = document.createElement('div');
+    warningRow.className = 'summary-item-row';
+    warningRow.style.color = '#dc3545';
+    warningRow.style.fontWeight = 'bold';
+    warningRow.innerHTML = `<div colspan="4" style="text-align: center;">No valid items selected. Please add at least one item.</div>`;
+    summaryItems.appendChild(warningRow);
+  }
   
   document.getElementById('summary-total-cost').textContent = `$${totalCost.toFixed(2)}`;
   
-  // Show modal
-  document.getElementById('summaryModal').style.display = 'block';
+  // Show modal only if there are valid items
+  if (hasValidItems) {
+    document.getElementById('summaryModal').style.display = 'block';
+  } else {
+    alert('Please add at least one valid item to the requisition before submitting.');
+  }
+}
+
+function validateRequisitionForm() {
+  // Check title
+  const titleInput = document.querySelector('input[name="title"]');
+  if (!titleInput || !titleInput.value.trim()) {
+    alert('Please enter a requisition title.');
+    titleInput.focus();
+    return false;
+  }
+  
+  // Check description
+  const descriptionInput = document.querySelector('textarea[name="description"]');
+  if (!descriptionInput || !descriptionInput.value.trim()) {
+    alert('Please enter a requisition description.');
+    descriptionInput.focus();
+    return false;
+  }
+  
+  // Check date needed
+  const neededByInput = document.querySelector('input[name="needed_by"]');
+  if (!neededByInput || !neededByInput.value) {
+    alert('Please select a date needed.');
+    neededByInput.focus();
+    return false;
+  }
+  
+  // Check priority level
+  const prioritySelect = document.querySelector('select[name="priority_level"]');
+  if (!prioritySelect || !prioritySelect.value) {
+    alert('Please select a priority level.');
+    prioritySelect.focus();
+    return false;
+  }
+  
+  // Check if at least one item is selected with quantity > 0
+  let hasValidItems = false;
+  document.querySelectorAll('.item-box').forEach(box => {
+    const itemIdEl = box.querySelector('.item-id-hidden');
+    const qtyEl = box.querySelector('.quantity-input');
+    const itemId = itemIdEl ? itemIdEl.value.trim() : '';
+    const quantity = qtyEl ? parseFloat(qtyEl.value) : 0;
+    
+    if (itemId && quantity && quantity > 0) {
+      hasValidItems = true;
+    }
+  });
+  
+  if (!hasValidItems) {
+    alert('Please add at least one item to the requisition with quantity greater than 0.');
+    return false;
+  }
+  
+  return true;
 }

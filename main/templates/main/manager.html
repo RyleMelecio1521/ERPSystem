@@ -22,6 +22,85 @@
         .dashboard-stats .stat-content { display:block; }
         .dashboard-stats .stat-label { margin:0; font-size:13px; color:#666; }
         .dashboard-stats .stat-value { font-size:20px; font-weight:700; color:#213547; }
+        
+        /* Edit mode styles */
+        .edit-input {
+            width: 80px;
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .edit-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+        
+        .edit-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .edit-btn.cancel {
+            background: #6c757d;
+        }
+        
+        .edit-btn.save {
+            background: #28a745;
+        }
+        
+        .stock-info {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 2px;
+        }
+        
+        .low-stock {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        /* Manager Notes Styles */
+        #managerNotesSection {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        #managerNotesSection h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        #manager_notes {
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            padding: 10px;
+            width: 100%;
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        #manager_notes:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+        }
+
+        .text-muted {
+            color: #6c757d !important;
+            font-size: 0.875rem;
+        }
     </style>
 </head>
 <body>
@@ -92,7 +171,7 @@
                                 {% for req in pending_reviews %}
                                     <div class="list-item">
                                         <div>
-                                            <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.remarks|default:'No title' }}</div>
+                                            <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.title|default:'No title' }}</div>
                                             <div class="item-meta">
                                                 Requested by: {{ req.requested_by.first_name }} {{ req.requested_by.last_name }} • 
                                                 Created: {{ req.created_at|date:'Y-m-d H:i' }}
@@ -168,6 +247,7 @@
                     <button class="filter-btn" data-status="approved">Approved ({{ approved_reviews|length }})</button>
                     <button class="filter-btn" data-status="processing">Processing ({{ processing_reviews|length }})</button>
                     <button class="filter-btn" data-status="rejected">Rejected ({{ denied_reviews|length }})</button>
+                    <button class="filter-btn" data-status="edited">Edited ({{ edited_reviews|length }})</button>
                 </div>
 
                 <!-- Requisitions Table -->
@@ -190,7 +270,7 @@
                                 {% for req in all_requisitions %}
                                 <tr class="requisition-row" data-status="{{ req.status|lower }}">
                                     <td>#{{ req.requisition_id }}</td>
-                                    <td>{{ req.remarks|default:"No title" }}</td>
+                                    <td>{{ req.title|default:"No title" }}</td>
                                     <td>{{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</td>
                                     <td>
                                         {% with first_item=req.items.first %}
@@ -208,12 +288,18 @@
                                         <span class="status {{ req.status|lower }}">{{ req.status }}</span>
                                     </td>
                                     <td>{{ req.created_at|date:"M d, Y" }}</td>
+                                    <!-- In your requisitions table in manager.html -->
                                     <td>
                                         <div class="action-buttons">
                                             <button class="btn-icon view-btn" title="View Details" data-requisition-id="{{ req.requisition_id }}">
                                                 <i class="fas fa-eye"></i>
                                             </button>
-                                            {% if req.status == 'Pending' %}
+                                            {% if req.status == 'Pending' or req.status == 'Edited' %}
+                                            <button class="btn-icon edit-btn" title="Edit Items" data-requisition-id="{{ req.requisition_id }}">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            {% endif %}
+                                            {% if req.status == 'Pending' or req.status == 'Edited' %}
                                             <form method="POST" action="{% url 'approve_requisition' req.requisition_id %}" class="action-form">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn-icon approve-btn" title="Approve" onclick="return confirm('Are you sure you want to approve this requisition?')">
@@ -228,10 +314,6 @@
                                             </form>
                                             <button class="btn-icon delete-btn" title="Delete" data-requisition-id="{{ req.requisition_id }}">
                                                 <i class="fas fa-trash"></i>
-                                            </button>
-                                            {% else %}
-                                            <button class="btn-icon disabled" title="View Only" disabled>
-                                                <i class="fas fa-eye"></i>
                                             </button>
                                             {% endif %}
                                         </div>
@@ -252,7 +334,7 @@
             <section id="requisition-logs" class="page">
                 <div class="page-header">
                     <h1>Requisition Logs</h1>
-                    <p class="muted">Track approval and rejection history</p>
+                    <p class="muted">Track approval, rejection, and edit history</p>
                 </div>
 
                 <div class="card">
@@ -273,7 +355,7 @@
                                 {% for log in requisition_logs %}
                                 <tr>
                                     <td>#{{ log.requisition_id }}</td>
-                                    <td>{{ log.remarks|default:"No title" }}</td>
+                                    <td>{{ log.title|default:"No title" }}</td>
                                     <td>{{ log.requested_by.first_name }} {{ log.requested_by.last_name }}</td>
                                     <td>
                                         {% if log.is_deleted %}
@@ -287,6 +369,8 @@
                                             {{ log.deleted_by.first_name }} {{ log.deleted_by.last_name }}
                                         {% elif log.approved_by %}
                                             {{ log.approved_by.first_name }} {{ log.approved_by.last_name }}
+                                        {% elif log.edited_by_manager %}
+                                            {{ log.edited_by_manager.first_name }} {{ log.edited_by_manager.last_name }}
                                         {% else %}
                                             -
                                         {% endif %}
@@ -296,13 +380,22 @@
                                             {{ log.deleted_at|date:"M d, Y H:i" }}
                                         {% elif log.approved_at %}
                                             {{ log.approved_at|date:"M d, Y H:i" }}
+                                        {% elif log.edited_at %}
+                                            {{ log.edited_at|date:"M d, Y H:i" }}
                                         {% else %}
                                             {{ log.created_at|date:"M d, Y H:i" }}
                                         {% endif %}
                                     </td>
                                     <td>
                                         {% if log.is_deleted %}
-                                            <small>Reason: {{ log.deletion_reason|default:"No reason provided" }}</small>
+                                            <small><strong>Deletion Reason:</strong> {{ log.deletion_reason|default:"No reason provided" }}</small>
+                                        {% elif log.manager_notes %}
+                                            <small>
+                                                <strong>Manager Edit:</strong> {{ log.manager_notes }}<br>
+                                                {% if log.edit_history %}
+                                                    <strong>Total Edits:</strong> {{ log.edit_history|length }}
+                                                {% endif %}
+                                            </small>
                                         {% else %}
                                             -
                                         {% endif %}
@@ -323,7 +416,7 @@
 
     <!-- View Requisition Modal -->
     <div id="viewRequisitionModal" class="modal">
-        <div class="modal-content">
+        <div class="modal-content" style="max-width: 900px;">
             <div class="modal-header">
                 <h2>Requisition Details</h2>
                 <span class="close">&times;</span>
@@ -360,9 +453,33 @@
                 </div>
                 
                 <div class="summary-section">
-                    <h3>Requested Items</h3>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3>Requested Items</h3>
+                        <button id="editItemsBtn" class="edit-btn" style="display: none;">
+                            <i class="fas fa-edit"></i> Edit Items
+                        </button>
+                    </div>
                     <div id="detail-items" class="summary-items">
                         <!-- Items will be populated here -->
+                    </div>
+                </div>
+
+                <!-- ADD THIS NEW SECTION FOR MANAGER NOTES -->
+                <div class="summary-section" id="managerNotesSection" style="display: none;">
+                    <h3>Manager Edit Notes</h3>
+                    <div class="form-group">
+                        <label for="manager_notes">Reason for editing items:</label>
+                        <textarea id="manager_notes" name="manager_notes" class="form-control" rows="3" 
+                                  placeholder="Please provide a reason for editing these items (required for saving changes)..."></textarea>
+                        <small class="text-muted">This note will be logged in the requisition history.</small>
+                    </div>
+                </div>
+
+                <!-- Add this section to your modal body in manager.html -->
+                <div class="summary-section" id="editHistorySection" style="display: none;">
+                    <h3>Edit History ({{ requisition.edit_history|length }} edits)</h3>
+                    <div id="editHistoryContent">
+                        <!-- Edit history will be populated here dynamically -->
                     </div>
                 </div>
                 
@@ -376,27 +493,27 @@
     </div>
 
     <div id="deleteRequisitionModal" class="modal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h2>Delete Requisition</h2>
-            <span class="close">&times;</span>
-        </div>
-        <form id="deleteRequisitionForm" method="POST">
-            {% csrf_token %}
-            <div class="modal-body">
-                <p>Are you sure you want to delete requisition <strong id="deleteReqId"></strong>?</p>
-                <div class="form-group">
-                    <label for="deletion_reason">Reason for deletion:</label>
-                    <textarea id="deletion_reason" name="deletion_reason" class="form-control" rows="3" required placeholder="Please provide a reason for deleting this requisition..."></textarea>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Delete Requisition</h2>
+                <span class="close">&times;</span>
+            </div>
+            <form id="deleteRequisitionForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Are you sure you want to delete requisition <strong id="deleteReqId"></strong>?</p>
+                    <div class="form-group">
+                        <label for="deletion_reason">Reason for deletion:</label>
+                        <textarea id="deletion_reason" name="deletion_reason" class="form-control" rows="3" required placeholder="Please provide a reason for deleting this requisition..."></textarea>
+                    </div>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" id="cancelDelete">Cancel</button>
-                <button type="submit" class="btn btn-danger">Delete Requisition</button>
-            </div>
-        </form>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancelDelete">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete Requisition</button>
+                </div>
+            </form>
+        </div>
     </div>
-</div>
 
     <script src="{% static 'main/manager.js' %}"></script>
     <script>

@@ -346,3 +346,48 @@
     box-shadow: 0 4px 6px rgba(0,0,0,0.1);
     transition: box-shadow 0.2s;
 }
+
+#managerNotesSection {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+#managerNotesSection h3 {
+    color: #495057;
+    margin-bottom: 15px;
+    font-size: 1.1rem;
+}
+
+#manager_notes {
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    padding: 10px;
+    width: 100%;
+    resize: vertical;
+    min-height: 80px;
+}
+
+#manager_notes:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.text-muted {
+    color: #6c757d !important;
+    font-size: 0.875rem;
+}
+
+.status.edited {
+    background: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeeba;
+}
+
+.status.edited {
+    background: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeeba;
+}

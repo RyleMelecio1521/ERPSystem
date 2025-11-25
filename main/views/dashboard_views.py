@@ -386,21 +386,27 @@ def manager_dashboard(request):
         all_requisitions = Requisition.objects.filter(
             branch=employee.branch, 
             is_deleted=False
-        ).select_related('requested_by', 'branch').prefetch_related('items__item')
+        ).select_related('requested_by', 'branch', 'edited_by_manager').prefetch_related('items__item')
         
         # Calculate stats
         pending_reviews = all_requisitions.filter(status='Pending')
         approved_reviews = all_requisitions.filter(status='Approved')
         processing_reviews = all_requisitions.filter(status='Processing')
         denied_reviews = all_requisitions.filter(status='Rejected')
+        edited_reviews = all_requisitions.filter(status='Edited')
         
-        # Include deleted requisitions in logs
+        # Enhanced logs query - explicitly include all non-pending and edited requisitions
         requisition_logs = Requisition.objects.filter(
             branch=employee.branch
-        ).exclude(
-            is_deleted=False, 
-            status='Pending'
-        ).select_related('requested_by', 'approved_by', 'deleted_by').order_by('-created_at')
+        ).filter(
+            models.Q(is_deleted=True) | 
+            models.Q(status__in=['Approved', 'Rejected', 'Processing', 'Edited']) |
+            models.Q(edited_by_manager__isnull=False)
+        ).select_related(
+            'requested_by', 'approved_by', 'deleted_by', 'edited_by_manager'
+        ).order_by(
+            '-created_at'
+        )
         
         context = {
             'employee': employee,
@@ -409,6 +415,7 @@ def manager_dashboard(request):
             'approved_reviews': approved_reviews,
             'processing_reviews': processing_reviews,
             'denied_reviews': denied_reviews,
+            'edited_reviews': edited_reviews,
             'requisition_logs': requisition_logs,
             'pending_requests': pending_reviews.count(),
             'approved_this_month': approved_reviews.filter(
@@ -426,6 +433,18 @@ def manager_dashboard(request):
 def staff_dashboard(request):
     # Small refactor: reuse helper for employee lookup
     employee, branch_name = get_employee_from_session(request)
+
+    # Get document data - FIXED: use uploaded_at instead of created_at
+    from ..models import Document
+    documents = Document.objects.all().order_by('-uploaded_at')[:50]  # Use uploaded_at instead of created_at
+    pending_documents = Document.objects.filter(doc_status="For Review")
+    
+    # Document category choices
+    category_choices = Document.DOC_CATEGORY_CHOICES
+    
+    # Access choices for upload form
+    from ..models import TempAccess
+    access_choices = TempAccess.objects.all()
 
     if employee:
         try:
@@ -483,6 +502,11 @@ def staff_dashboard(request):
         "inventory": inventory,
         "my_requisitions": my_requisitions,
         "branch_id": employee.branch.branch_id if employee else None,
+        # Document tracking data
+        "documents": documents,
+        "pending_documents": pending_documents,
+        "category_choices": category_choices,
+        "access_choices": access_choices,
     })
 
 def inventory_dashboard(request):
@@ -607,7 +631,6 @@ def purchase_order_dashboard(request):
         total_suppliers = Supplier.objects.filter(is_active=True).count()
 
         # Orders this month
-        from django.utils import timezone
         current_month = timezone.now().month
         current_year = timezone.now().year
         orders_this_month = PurchaseOrder.objects.filter(
@@ -620,19 +643,28 @@ def purchase_order_dashboard(request):
         recent_pos = PurchaseOrder.objects.filter(branch=branch).select_related('supplier').order_by('-created_at')[:5]
 
         # Top suppliers (by number of orders)
-        from django.db.models import Count
         top_suppliers = Supplier.objects.filter(is_active=True).annotate(
-            order_count=models.Subquery(
-                PurchaseOrder.objects.filter(
-                    supplier=models.OuterRef('pk'),
-                    branch=branch
-                ).aggregate(order_count=models.Count('po_id'))['order_count'],
-                output_field=models.IntegerField()
-            )
+            order_count=models.Count('purchase_orders', filter=models.Q(purchase_orders__branch=branch), distinct=True)
         ).filter(order_count__gt=0).order_by('-order_count')[:6]
 
-        # All purchase orders created by this employee
+        # All purchase orders created by this employee - for Purchase Orders section
         purchase_orders = PurchaseOrder.objects.filter(created_by=employee).select_related('supplier').order_by('-created_at')
+
+        # ALL purchase orders for this branch - for PO Logs section
+        # Get PO logs with related data
+        from ..models import POLog
+        po_logs = POLog.objects.filter(
+            purchase_order__branch=branch
+        ).select_related(
+            'purchase_order', 
+            'purchase_order__supplier', 
+            'action_by'
+        ).order_by('-created_at')
+
+        # Debug print to console
+        print(f"DEBUG - PO Logs count: {po_logs.count()}")
+        print(f"DEBUG - Purchase Orders count: {purchase_orders.count()}")
+        print(f"DEBUG - Branch: {branch.name}")
 
         # Suppliers (for create PO form)
         suppliers = Supplier.objects.filter(is_active=True)
@@ -653,6 +685,7 @@ def purchase_order_dashboard(request):
             'purchase_orders': purchase_orders,
             'suppliers': suppliers,
             'approved_requisitions': approved_requisitions,
+            'po_logs': po_logs,  # This is for the PO Logs section
         }
 
         return render(request, 'main/PO.html', context)
