@@ -1,0 +1,561 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Dashboard</title>
+    <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+    <link rel="stylesheet" href="{% static 'main/manager.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .dashboard-stats { display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; }
+        .dashboard-stats .card {
+          display:flex;
+          align-items:center;
+          gap:12px;
+          padding:12px 16px;
+          min-width:180px;
+          box-sizing:border-box;
+        }
+        .dashboard-stats .stat-icon { font-size:20px; color:#2c3e50; width:36px; text-align:center; }
+        .dashboard-stats .stat-content { display:block; }
+        .dashboard-stats .stat-label { margin:0; font-size:13px; color:#666; }
+        .dashboard-stats .stat-value { font-size:20px; font-weight:700; color:#213547; }
+        
+        /* Edit mode styles */
+        .edit-input {
+            width: 80px;
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .edit-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+        
+        .edit-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .edit-btn.cancel {
+            background: #6c757d;
+        }
+        
+        .edit-btn.save {
+            background: #28a745;
+        }
+        
+        .stock-info {
+            font-size: 0.8rem;
+            color: #6c757d;
+            margin-top: 2px;
+        }
+        
+        .low-stock {
+            color: #dc3545;
+            font-weight: bold;
+        }
+
+        /* Manager Notes Styles */
+        #managerNotesSection {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        #managerNotesSection h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        #manager_notes {
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            padding: 10px;
+            width: 100%;
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        #manager_notes:focus {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+        }
+
+        .text-muted {
+            color: #6c757d !important;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <h3><a class="navbar-brand" href="#">
+                {% if employee %}
+                    {{ employee.last_name }}, {{ employee.first_name }}
+                {% else %}
+                    Manager
+                {% endif %}
+            </a></h3>
+            <div>
+                <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <ul>
+                <h2><p class="muted">Manager</p></h2>
+                <br>
+                <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-home" style="width:18px;"></i> Dashboard</a></li>
+                <li><a href="#" data-page="requisitions"><i class="fas fa-clipboard-list" style="width:18px;"></i> Requisitions</a></li>
+                <li><a href="#" data-page="requisition-logs"><i class="fas fa-history" style="width:18px;"></i> Requisition Logs</a></li>
+            </ul>
+        </nav>
+
+        <main class="content">
+            <!-- Dashboard -->
+            <section id="dashboard" class="page active">
+                <h1>Manager Dashboard</h1>
+                <p class="lead">Manage and review staff requisitions</p>
+
+                <div class="dashboard-stats">
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Pending Requests</div>
+                            <div class="stat-value">{{ pending_requests|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Approved This Month</div>
+                            <div class="stat-value">{{ approved_this_month|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-clipboard-list"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Total Requisitions</div>
+                            <div class="stat-value">{{ all_requisitions|length|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-panels">
+                    <!-- Pending Approvals -->
+                    <div class="recent_activities" style="flex:1">
+                        <h5>Pending Approvals</h5>
+                        <div class="list" style="margin-top:12px">
+                            {% if pending_reviews and pending_reviews|length > 0 %}
+                                {% for req in pending_reviews %}
+                                    <div class="list-item">
+                                        <div>
+                                            <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.title|default:'No title' }}</div>
+                                            <div class="item-meta">
+                                                Requested by: {{ req.requested_by.first_name }} {{ req.requested_by.last_name }} • 
+                                                Created: {{ req.created_at|date:'Y-m-d H:i' }}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <a class="btn btn-primary" href="#" data-page="requisitions">Review</a>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="empty">No pending requisitions for approval.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    <div class="user_role_distribution" style="width:360px">
+                        <h5>Quick Overview</h5>
+                        <div style="margin-top:12px">
+                            <div class="stat-card">
+                                <div class="stat-icon pending">
+                                    <i class="fas fa-clock"></i>
+                                </div>
+                                <div class="stat-info">
+                                    <div class="stat-number">{{ pending_reviews|length|default:0 }}</div>
+                                    <div class="stat-label">Pending Review</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon approved">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                                <div class="stat-info">
+                                    <div class="stat-number">{{ approved_reviews|length|default:0 }}</div>
+                                    <div class="stat-label">Approved</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon processing">
+                                    <i class="fas fa-cog"></i>
+                                </div>
+                                <div class="stat-info">
+                                    <div class="stat-number">{{ processing_reviews|length|default:0 }}</div>
+                                    <div class="stat-label">Processing</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon rejected">
+                                    <i class="fas fa-times-circle"></i>
+                                </div>
+                                <div class="stat-info">
+                                    <div class="stat-number">{{ denied_reviews|length|default:0 }}</div>
+                                    <div class="stat-label">Rejected</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Requisitions Page -->
+            <section id="requisitions" class="page">
+                <div class="page-header">
+                    <h1>Requisitions Management</h1>
+                    <p class="muted">Review and manage all staff requisitions</p>
+                </div>
+
+                <!-- Status Filters -->
+                <div class="status-filters">
+                    <button class="filter-btn active" data-status="all">All</button>
+                    <button class="filter-btn" data-status="pending">Pending ({{ pending_reviews|length }})</button>
+                    <button class="filter-btn" data-status="approved">Approved ({{ approved_reviews|length }})</button>
+                    <button class="filter-btn" data-status="processing">Processing ({{ processing_reviews|length }})</button>
+                    <button class="filter-btn" data-status="rejected">Rejected ({{ denied_reviews|length }})</button>
+                    <button class="filter-btn" data-status="edited">Edited ({{ edited_reviews|length }})</button>
+                </div>
+
+                <!-- Requisitions Table -->
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="requisitions-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Title</th>
+                                    <th>Requested By</th>
+                                    <th>Category</th>
+                                    <th>Type</th>
+                                    <th>Total Cost</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for req in all_requisitions %}
+                                <tr class="requisition-row" data-status="{{ req.status|lower }}">
+                                    <td>#{{ req.requisition_id }}</td>
+                                    <td>{{ req.title|default:"No title" }}</td>
+                                    <td>{{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</td>
+                                    <td>
+                                        {% with first_item=req.items.first %}
+                                            {% if first_item and first_item.item.category %}
+                                                {{ first_item.item.category.name }}
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        {% endwith %}
+                                    </td>
+                                    <td>
+                                        {{ req.get_requisition_type_display }}
+                                    </td>
+                                    <td>
+                                        ${{ req.total_cost|floatformat:2 }}
+                                    </td>
+                                    <td>
+                                        <span class="status {{ req.status|lower }}">{{ req.status }}</span>
+                                    </td>
+                                    <td>{{ req.created_at|date:"M d, Y" }}</td>
+                                    <!-- In your requisitions table in manager.html -->
+                                    <td>
+                                        <div class="action-buttons">
+                                            <button class="btn-icon view-btn" title="View Details" data-requisition-id="{{ req.requisition_id }}">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            {% if req.status == 'Pending' or req.status == 'Edited' %}
+                                            <button class="btn-icon edit-btn" title="Edit Items" data-requisition-id="{{ req.requisition_id }}">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            {% endif %}
+                                            {% if req.status == 'Pending' or req.status == 'Edited' %}
+                                            <form method="POST" action="{% url 'approve_requisition' req.requisition_id %}" class="action-form">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn-icon approve-btn" title="Approve" onclick="return confirm('Are you sure you want to approve this requisition?')">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                            <form method="POST" action="{% url 'reject_requisition' req.requisition_id %}" class="action-form">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn-icon reject-btn" title="Reject" onclick="return confirm('Are you sure you want to reject this requisition?')">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </form>
+                                            <button class="btn-icon delete-btn" title="Delete" data-requisition-id="{{ req.requisition_id }}">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="8" class="empty-table">No requisitions found.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Requisition Logs -->
+            <section id="requisition-logs" class="page">
+                <div class="page-header">
+                    <h1>Requisition Logs</h1>
+                    <p class="muted">Track approval, rejection, and edit history</p>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table class="logs-table">
+                            <thead>
+                                <tr>
+                                    <th>Requisition ID</th>
+                                    <th>Title</th>
+                                    <th>Requested By</th>
+                                    <th>Status</th>
+                                    <th>Action By</th>
+                                    <th>Action Date</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for log in requisition_logs %}
+                                <tr>
+                                    <td>#{{ log.requisition_id }}</td>
+                                    <td>{{ log.title|default:"No title" }}</td>
+                                    <td>{{ log.requested_by.first_name }} {{ log.requested_by.last_name }}</td>
+                                    <td>
+                                        {% if log.is_deleted %}
+                                            <span class="status deleted">Deleted</span>
+                                        {% else %}
+                                            <span class="status {{ log.status|lower }}">{{ log.status }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if log.is_deleted %}
+                                            {{ log.deleted_by.first_name }} {{ log.deleted_by.last_name }}
+                                        {% elif log.approved_by %}
+                                            {{ log.approved_by.first_name }} {{ log.approved_by.last_name }}
+                                        {% elif log.edited_by_manager %}
+                                            {{ log.edited_by_manager.first_name }} {{ log.edited_by_manager.last_name }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if log.is_deleted %}
+                                            {{ log.deleted_at|date:"M d, Y H:i" }}
+                                        {% elif log.approved_at %}
+                                            {{ log.approved_at|date:"M d, Y H:i" }}
+                                        {% elif log.edited_at %}
+                                            {{ log.edited_at|date:"M d, Y H:i" }}
+                                        {% else %}
+                                            {{ log.created_at|date:"M d, Y H:i" }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if log.is_deleted %}
+                                            <small><strong>Deletion Reason:</strong> {{ log.deletion_reason|default:"No reason provided" }}</small>
+                                        {% elif log.manager_notes %}
+                                            <small>
+                                                <strong>Manager Edit:</strong> {{ log.manager_notes }}<br>
+                                                {% if log.edit_history %}
+                                                    <strong>Total Edits:</strong> {{ log.edit_history|length }}
+                                                {% endif %}
+                                            </small>
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="empty-table">No requisition logs available.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- View Requisition Modal -->
+    <div id="viewRequisitionModal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2>Requisition Details</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body" id="requisitionDetails">
+                <div class="summary-section">
+                    <h3>Requisition Information</h3>
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <strong>Requested By:</strong>
+                            <span id="detail-requester">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <strong>Date Requested:</strong>
+                            <span id="detail-date-requested">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <strong>Priority Level:</strong>
+                            <span id="detail-priority">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <strong>Requisition Title:</strong>
+                            <span id="detail-title">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <strong>Date Needed:</strong>
+                            <span id="detail-date-needed">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <strong>Status:</strong>
+                            <span id="detail-status">-</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="summary-section">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3>Requested Items</h3>
+                        <button id="editItemsBtn" class="edit-btn" style="display: none;">
+                            <i class="fas fa-edit"></i> Edit Items
+                        </button>
+                    </div>
+                    <div id="detail-items" class="summary-items">
+                        <!-- Items will be populated here -->
+                    </div>
+                </div>
+
+                <!-- ADD THIS NEW SECTION FOR MANAGER NOTES -->
+                <div class="summary-section" id="managerNotesSection" style="display: none;">
+                    <h3>Manager Edit Notes</h3>
+                    <div class="form-group">
+                        <label for="manager_notes">Reason for editing items:</label>
+                        <textarea id="manager_notes" name="manager_notes" class="form-control" rows="3" 
+                                  placeholder="Please provide a reason for editing these items (required for saving changes)..."></textarea>
+                        <small class="text-muted">This note will be logged in the requisition history.</small>
+                    </div>
+                </div>
+
+                <!-- Add this section to your modal body in manager.html -->
+                <div class="summary-section" id="editHistorySection" style="display: none;">
+                    <h3>Edit History ({{ requisition.edit_history|length }} edits)</h3>
+                    <div id="editHistoryContent">
+                        <!-- Edit history will be populated here dynamically -->
+                    </div>
+                </div>
+                
+                <div class="summary-section">
+                    <div class="summary-total">
+                        <strong>Total Cost:</strong> <span id="detail-total-cost">$0.00</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="deleteRequisitionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Delete Requisition</h2>
+                <span class="close">&times;</span>
+            </div>
+            <form id="deleteRequisitionForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p>Are you sure you want to delete requisition <strong id="deleteReqId"></strong>?</p>
+                    <div class="form-group">
+                        <label for="deletion_reason">Reason for deletion:</label>
+                        <textarea id="deletion_reason" name="deletion_reason" class="form-control" rows="3" required placeholder="Please provide a reason for deleting this requisition..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" id="cancelDelete">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Delete Requisition</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{% static 'main/manager.js' %}"></script>
+    <script>
+        // Page switching
+        document.querySelectorAll('[data-page]').forEach(function(el){
+            el.addEventListener('click', function(e){
+                e.preventDefault();
+                var page = el.getAttribute('data-page');
+                // set active on sidebar links
+                document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+                el.classList.add('active');
+                // hide pages
+                document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+                var target = document.getElementById(page);
+                if(target) target.classList.add('active');
+                // scroll to top of content
+                window.scrollTo(0,0);
+            });
+        });
+
+        // Status filtering
+        document.querySelectorAll('.filter-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(function(b) {
+                    b.classList.remove('active');
+                });
+                this.classList.add('active');
+                
+                const status = this.getAttribute('data-status');
+                document.querySelectorAll('.requisition-row').forEach(function(row) {
+                    if (status === 'all' || row.getAttribute('data-status') === status) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

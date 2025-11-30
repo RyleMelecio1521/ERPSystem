@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.5; }
+        .header { font-weight: bold; font-size: 16px; margin-bottom: 10px; }
+        .footer { margin-top: 20px; font-size: 12px; color: gray; }
+    </style>
+</head>
+<body>
+    <p>Hi {{ supplier_name }},</p>
+
+    <p>Please find attached your <strong>Purchase Order #{{ po_id }}</strong>.</p>
+
+    {% if remarks %}
+    <p><strong>Remarks:</strong> {{ remarks }}</p>
+    {% endif %}
+
+    <p>Thank you for your continued support.</p>
+
+    <div class="footer">
+        {{ company_name }}<br>
+        {{ company_email }}
+    </div>
+</body>
+</html>
