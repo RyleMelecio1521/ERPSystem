@@ -29,6 +29,15 @@ urlpatterns = [
     path("dashboard/purchase-orders/create/", views.create_po, name="create_po"),
     path("dashboard/superadmin/employee/delete/<int:employee_id>/", views.delete_employee, name="delete_employee"),
 
+    # Purchase Order specific URLs - use PO_views
+    path("dashboard/purchase-orders/supplier-response/<int:po_id>/", views.update_supplier_response, name="update_supplier_response"),
+    path("dashboard/purchase-orders/pdf/<int:po_id>/", views.view_po_pdf, name="view_po_pdf"),
+
+    path("dashboard/inventory/mark-delivered/<int:po_id>/", views.mark_as_delivered, name="mark_as_delivered"),
+    path("dashboard/inventory/incoming-deliveries/", views.incoming_deliveries, name="incoming_deliveries"),
+    path("dashboard/inventory/mark-delivered/<int:po_id>/", views.mark_as_delivered, name="mark_as_delivered"),
+    path("dashboard/inventory/submit-receiving/<int:po_id>/", views.submit_receiving_report, name="submit_receiving_report"),
+
     # Manager requisition URLs
     path("dashboard/manager/requisition/approve/<int:requisition_id>/", views.manager_views.approve_requisition, name="approve_requisition"),
     path("dashboard/manager/requisition/reject/<int:requisition_id>/", views.manager_views.reject_requisition, name="reject_requisition"),
@@ -45,6 +54,9 @@ urlpatterns = [
     path("documents/approve/<int:pk>/", views.document_approve_detail, name="document_approve_detail"),
     path("documents/upload/", views.document_upload, name="document_upload"),
 
+    path("api/po-details/<int:po_id>/", views.po_details_api, name="po_details_api"),
+    path("api/receiving-details/<int:inspection_id>/", views.receiving_details_api, name="receiving_details_api"),
+    path("api/return-slip-details/<int:return_slip_id>/", views.return_slip_details_api, name="return_slip_details_api"),
 ]
 
 if settings.DEBUG:

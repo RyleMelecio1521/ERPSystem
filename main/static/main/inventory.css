@@ -114,7 +114,7 @@
     border: 1px solid #f5c6cb;
 }
 
-/* Inventory-specific Modal Styles */
+/* Inventory-specific Modal Styles - UPDATED WITH SCROLLING FIX */
 .inventory-modal {
     display: none;
     position: fixed;
@@ -124,6 +124,7 @@
     width: 100%;
     height: 100%;
     background-color: rgba(0,0,0,0.4);
+    overflow: auto; /* Enable main modal scrolling */
 }
 
 .inventory-modal-content {
@@ -134,6 +135,10 @@
     width: 90%;
     max-width: 500px;
     box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    max-height: 90vh; /* Limit height to viewport */
+    overflow: hidden; /* Contain the content */
+    display: flex;
+    flex-direction: column; /* Stack header, body, actions */
 }
 
 .inventory-modal-header {
@@ -142,6 +147,7 @@
     align-items: center;
     padding: 20px 24px;
     border-bottom: 1px solid #ddd;
+    flex-shrink: 0; /* Prevent header from shrinking */
 }
 
 .inventory-modal-header h2 {
@@ -163,6 +169,8 @@
 
 .inventory-modal-body {
     padding: 24px;
+    overflow-y: auto; /* Enable scrolling for body content */
+    flex-grow: 1; /* Take remaining space */
 }
 
 .inventory-modal-info {
@@ -181,6 +189,9 @@
     gap: 10px;
     justify-content: flex-end;
     margin-top: 20px;
+    flex-shrink: 0; /* Keep actions fixed at bottom */
+    padding-top: 20px;
+    border-top: 1px solid #eee;
 }
 
 /* Inventory-specific Card Styles */
@@ -210,5 +221,447 @@
     .inventory-modal-content {
         width: 95%;
         margin: 10% auto;
+        max-height: 85vh; /* Adjust for mobile */
+    }
+    
+    .inventory-modal-actions {
+        flex-direction: column-reverse;
+    }
+    
+    .inventory-modal-actions .btn {
+        width: 100%;
+        margin-bottom: 8px;
+    }
+}
+
+.status.delivered_for_inspection {
+    background: #fff3cd;
+    color: #856404;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.status.supplier_confirmed {
+    background: #d1e7dd;
+    color: #0f5132;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+/* Modal enhancements - UPDATED WITH SCROLLING FIX */
+.inventory-modal-content[style*="max-width: 600px"] {
+    max-width: 600px !important;
+    max-height: 85vh; /* Slightly taller for larger modal */
+}
+
+/* Quick Actions Button Styles */
+.btn-info {
+    background: #17a2b8;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-info:hover {
+    background: #138496;
+}
+
+/* Ensure form elements don't cause overflow in modals */
+.inventory-modal-body .form-group {
+    margin-bottom: 16px;
+}
+
+.inventory-modal-body .form-grid {
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+/* Mobile-specific modal improvements */
+@media (max-width: 768px) {
+    .inventory-modal-content[style*="max-width: 600px"] {
+        max-width: 95% !important;
+        margin: 5% auto;
+    }
+    
+    .inventory-modal-body {
+        padding: 16px;
+    }
+}
+
+/* Receiving Inspection Styles */
+.status.awaiting_receiving_approval {
+    background: #fff3cd;
+    color: #856404;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+.status.item-good {
+    background: #d1e7dd;
+    color: #0f5132;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status.item-returned {
+    background: #f8d7da;
+    color: #721c24;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.variance-positive {
+    color: #198754;
+    font-weight: 600;
+}
+
+.variance-negative {
+    color: #dc3545;
+    font-weight: 600;
+}
+
+.variance-neutral {
+    color: #6c757d;
+}
+
+/* Action buttons in receiving form */
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.btn-accept {
+    background: #198754;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.btn-return {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.btn-remove-return {
+    background: #6c757d;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+/* Return reason textarea */
+.return-reason {
+    width: 100%;
+    padding: 6px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 12px;
+    resize: vertical;
+    min-height: 60px;
+}
+
+/* Delivered quantity input */
+.delivered-qty-input {
+    width: 80px;
+    padding: 4px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    text-align: center;
+}
+
+/* ===== DR VIEWER STYLES ===== */
+
+/* DR Details Grid */
+.dr-details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+/* DR Comparison Note */
+.dr-comparison-note {
+    background: #e8f4fd;
+    border-left: 4px solid #3498db;
+    padding: 16px;
+    margin: 16px 0;
+    border-radius: 4px;
+}
+
+.dr-comparison-note h6 {
+    margin: 0 0 12px 0;
+    color: #2c3e50;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.dr-comparison-note p {
+    margin: 6px 0;
+    font-size: 13px;
+    color: #34495e;
+}
+
+.dr-comparison-note p:before {
+    content: "• ";
+    color: #3498db;
+    font-weight: bold;
+}
+
+/* Enhanced modal header layout */
+.inventory-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.inventory-modal-header h2 {
+    margin: 0;
+    flex: 1;
+}
+
+.header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* File attachment styles */
+.file-preview-container {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    margin-bottom: 16px;
+}
+
+.file-icon {
+    font-size: 2rem;
+}
+
+.file-info {
+    flex: 1;
+}
+
+.file-info p {
+    margin: 4px 0;
+}
+
+.file-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* File viewer styles */
+.file-viewer-container {
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    overflow: hidden;
+    background: white;
+}
+
+.file-viewer-header {
+    background: #f8f9fa;
+    padding: 12px 16px;
+    border-bottom: 1px solid #ddd;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.file-viewer-content {
+    height: 500px;
+    overflow: auto;
+    background: white;
+}
+
+/* Image viewer specific */
+.file-viewer-content img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+/* PDF viewer specific */
+.file-viewer-content iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+/* Empty state for files */
+.empty-file-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #7f8c8d;
+}
+
+.empty-file-state i {
+    margin-bottom: 16px;
+}
+
+/* Error states */
+.file-error {
+    text-align: center;
+    padding: 40px 20px;
+    color: #e74c3c;
+}
+
+.file-error i {
+    margin-bottom: 16px;
+}
+
+/* Responsive design for DR viewer */
+@media (max-width: 768px) {
+    .dr-details-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    
+    .file-preview-container {
+        flex-direction: column;
+        text-align: center;
+        gap: 12px;
+    }
+    
+    .file-actions {
+        justify-content: center;
+    }
+    
+    .file-viewer-content {
+        height: 400px;
+    }
+    
+    .inventory-modal-content[style*="max-width: 1100px"] {
+        max-width: 95% !important;
+        margin: 2% auto;
+    }
+}
+
+/* Scrollbar styling for file viewer */
+.file-viewer-content::-webkit-scrollbar {
+    width: 8px;
+}
+
+.file-viewer-content::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.file-viewer-content::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+
+.file-viewer-content::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+
+.status.item-over {
+    background: #ffc107;
+    color: #856404;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status.item-under {
+    background: #fd7e14;
+    color: #fff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status.item-missing {
+    background: #6c757d;
+    color: #fff;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Input field styles */
+.delivered-qty-input,
+.return-qty-input {
+    width: 70px;
+    padding: 4px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.return-reason-input {
+    width: 100%;
+    padding: 4px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+/* Quantity display styles */
+.quantity-display {
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.quantity-accepted {
+    background: #d1e7dd;
+    color: #0f5132;
+}
+
+.quantity-returned {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+/* Enhanced table responsiveness */
+@media (max-width: 768px) {
+    .inventory-table {
+        font-size: 12px;
+    }
+    
+    .delivered-qty-input,
+    .return-qty-input {
+        width: 50px;
     }
 }

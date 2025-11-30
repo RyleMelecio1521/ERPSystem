@@ -46,7 +46,7 @@
                 <li><a href="#" data-page="purchase-orders"><i class="fas fa-file-invoice-dollar" style="width:18px;"></i> Purchase Orders</a></li>
                 <li><a href="#" data-page="suppliers"><i class="fas fa-truck" style="width:18px;"></i> Suppliers</a></li>
                 <li><a href="#" data-page="po-logs"><i class="fas fa-history" style="width:18px;"></i> PO Logs</a></li>
-
+                <li><a href="#" data-page="supplier-responses"><i class="fas fa-reply" style="width:18px;"></i> Supplier Responses</a></li>
             </ul>
         </nav>
 
@@ -236,26 +236,19 @@
             <!-- PO Logs -->
             <section id="po-logs" class="page">
                 <h1>Purchase Order Logs</h1>
-                <p class="muted">Complete history of all purchase order activities.</p>
-
-                <!-- Debug info - remove this after testing -->
-                <div style="background: #e3f2fd; padding: 10px; margin-bottom: 15px; border-radius: 4px; border-left: 4px solid #2196f3;">
-                    <strong>Debug Info:</strong> 
-                    Total Logs in database: {{ po_logs|length }} |
-                    Branch: {{ branch_name }}
-                </div>
+                <p class="muted">Complete history of all purchase orders with detailed action tracking.</p>
 
                 <div class="card">
                     <div class="filters" style="margin-bottom: 20px; display: flex; gap: 15px; flex-wrap: wrap; align-items: end;">
                         <div class="form-group" style="margin-bottom: 0;">
-                            <label>Action</label>
-                            <select id="actionFilter" style="padding: 8px;">
-                                <option value="">All Actions</option>
-                                <option value="created">Created</option>
-                                <option value="edited">Edited</option>
+                            <label>Status</label>
+                            <select id="statusFilter" style="padding: 8px;">
+                                <option value="">All Status</option>
+                                <option value="pending">Pending</option>
                                 <option value="approved">Approved</option>
                                 <option value="ordered">Ordered</option>
                                 <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
                             </select>
                         </div>
                         <div class="form-group" style="margin-bottom: 0;">
@@ -274,43 +267,63 @@
 
                     <div class="list">
                         {% if po_logs and po_logs|length > 0 %}
-                            {% for log in po_logs %}
+                            {% for po in po_logs %}
                             <div class="list-item po-log-item" 
-                                data-action="{{ log.action|lower }}" 
-                                data-date="{{ log.created_at|date:'Y-m-d' }}">
+                                data-status="{{ po.status|lower }}" 
+                                data-date="{{ po.created_at|date:'Y-m-d' }}">
                                 <div style="flex: 1;">
-                                    <div style="font-weight:700">
-                                        PO #{{ log.purchase_order.po_id }} — {{ log.purchase_order.supplier.name }}
-                                        <span class="status {{ log.action|lower }}" style="margin-left: 10px; font-size: 12px;">
-                                            {{ log.action }}
-                                        </span>
-                                    </div>
+                                    <div style="font-weight:700">PO #{{ po.po_id }} — {{ po.supplier.name }}</div>
                                     <div class="item-meta">
-                                        Date: {{ log.created_at|date:'Y-m-d H:i' }} • 
-                                        Action By: {{ log.action_by.first_name }} {{ log.action_by.last_name }}
+                                        Created: {{ po.created_at|date:'Y-m-d H:i' }} • 
+                                        Status: <span class="status {{ po.status|lower }}">{{ po.status }}</span> • 
+                                        By: {{ po.created_by.first_name }} {{ po.created_by.last_name }}
                                     </div>
-                                    {% if log.description %}
-                                        <div class="item-meta" style="margin-top: 5px;">
-                                            <strong>Description:</strong> {{ log.description }}
+                                    
+                                    <!-- Display PO Logs History -->
+                                    <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                                        <strong style="font-size: 12px;">Action History:</strong>
+                                        {% if po.logs.all %}
+                                            <div style="margin-top: 5px;">
+                                                {% for log in po.logs.all %}
+                                                <div style="font-size: 11px; color: #555; margin-bottom: 3px; padding-left: 10px; border-left: 2px solid #3498db;">
+                                                    <strong>{{ log.action }}</strong> 
+                                                    by {{ log.action_by.first_name }} {{ log.action_by.last_name }}
+                                                    on {{ log.created_at|date:'Y-m-d H:i' }}
+                                                    {% if log.description %}
+                                                        - {{ log.description }}
+                                                    {% endif %}
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                        {% else %}
+                                            <div style="font-size: 11px; color: #999; font-style: italic;">
+                                                No action history recorded
+                                            </div>
+                                        {% endif %}
+                                    </div>
+
+                                    <!-- Additional PO Details -->
+                                    {% if po.approved_by %}
+                                        <div class="item-meta">
+                                            Approved: {{ po.approved_at|date:'Y-m-d H:i' }} • 
+                                            By: {{ po.approved_by.first_name }} {{ po.approved_by.last_name }}
                                         </div>
                                     {% endif %}
-                                    {% if log.changes and log.changes.edited_items %}
-                                        <div class="item-meta" style="margin-top: 5px; color: #e67e22;">
-                                            <strong>Changes:</strong> {{ log.changes.edited_items }} items edited
-                                            {% if log.changes.notes %}
-                                                <div style="margin-top: 3px; font-size: 11px;">
-                                                    {% for note in log.changes.notes %}
-                                                        <div>{{ note }}</div>
-                                                    {% endfor %}
-                                                </div>
-                                            {% endif %}
+                                    {% if po.expected_delivery_date %}
+                                        <div class="item-meta">
+                                            Expected Delivery: {{ po.expected_delivery_date }}
+                                        </div>
+                                    {% endif %}
+                                    {% if po.po_notes %}
+                                        <div class="item-meta">
+                                            Notes: {{ po.po_notes|truncatewords:20 }}
                                         </div>
                                     {% endif %}
                                 </div>
-                                <div style="text-align: right;">
-                                    <div style="font-weight: 600;">${{ log.purchase_order.total_amount }}</div>
+                                <div style="text-align: right; min-width: 120px;">
+                                    <div style="font-weight: 600;">${{ po.total_amount }}</div>
                                     <div style="margin-top: 5px;">
-                                        <button class="btn secondary btn-sm" onclick="viewPODetails('{{ log.purchase_order.po_id }}')">
+                                        <button class="btn secondary btn-sm" onclick="viewPODetails('{{ po.po_id }}')">
                                             <i class="fas fa-eye"></i> Details
                                         </button>
                                     </div>
@@ -319,7 +332,7 @@
                             {% endfor %}
                         {% else %}
                             <div class="empty">
-                                No purchase order logs found.
+                                No purchase order history found.
                                 <div style="margin-top: 10px; font-size: 12px; color: #666;">
                                     This could be because:
                                     <ul style="text-align: left; margin-top: 5px;">
@@ -354,599 +367,876 @@
                     </div>
                 </div>
             </section>
-        </main>
-    </div>
+
+            <!-- Supplier Responses Section -->
+            <section id="supplier-responses" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-reply"></i> Supplier Responses</h1>
+                    <p class="muted">Track and manage supplier responses to purchase orders.</p>
+                </div>
+
+                <div class="card">
+                    <div class="table-responsive">
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <thead>
+                                <tr style="background: #2980b9; color: white;">
+                                    <th style="padding: 12px; text-align: left;">PO ID</th>
+                                    <th style="padding: 12px; text-align: left;">Supplier</th>
+                                    <th style="padding: 12px; text-align: left;">Status</th>
+                                    <th style="padding: 12px; text-align: left;">Supplier Response</th>
+                                    <th style="padding: 12px; text-align: left;">Total Amount</th>
+                                    <th style="padding: 12px; text-align: left;">Sent Date</th>
+                                    <th style="padding: 12px; text-align: center;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if sent_to_supplier_pos %}
+                                    {% for po in sent_to_supplier_pos %}
+                                    <tr style="border-bottom: 1px solid #ddd;">
+                                        <td style="padding: 12px; font-weight: 600;">PO #{{ po.po_id }}</td>
+                                        <td style="padding: 12px;">{{ po.supplier.name }}</td>
+                                        <td style="padding: 12px;">
+                                            <span class="status sent_to_supplier">Sent to Supplier</span>
+                                        </td>
+                                        <td style="padding: 12px;">
+                                            <span class="status 
+                                                {% if po.status == 'sent_to_supplier' %}sent_to_supplier
+                                                {% elif po.status == 'supplier_confirmed' %}completed
+                                                {% elif po.status == 'supplier_declined' %}rejected
+                                                {% else %}pending{% endif %}">
+                                                {% if po.status == 'sent_to_supplier' %}
+                                                    Sent to Supplier
+                                                {% elif po.status == 'supplier_confirmed' %}
+                                                    Supplier Confirmed
+                                                {% elif po.status == 'supplier_declined' %}
+                                                    Supplier Declined
+                                                {% else %}
+                                                    {{ po.status|title }}
+                                                {% endif %}
+                                            </span>
+                                        </td>
+                                        <td style="padding: 12px;">${{ po.total_amount|default:"0.00" }}</td>
+                                        <td style="padding: 12px;">{{ po.approved_at|date:"Y-m-d"|default:"N/A" }}</td>
+                                        <td style="padding: 12px; text-align: center;">
+                                            <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                                                <!-- Accept Button - Only show if status is sent_to_supplier -->
+                                                {% if po.status == 'sent_to_supplier' %}
+                                                <form method="POST" action="{% url 'update_supplier_response' po.po_id %}" style="display: inline;">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="response" value="accepted">
+                                                    <button type="submit" class="btn btn-success btn-sm" 
+                                                            {% if po.supplier_response == 'accepted' %}disabled{% endif %}
+                                                            title="Mark as Supplier Confirmed">
+                                                        <i class="fas fa-check"></i> Confirm
+                                                    </button>
+                                                </form>
+                                                
+                                                <!-- Reject Button - Only show if status is sent_to_supplier -->
+                                                <form method="POST" action="{% url 'update_supplier_response' po.po_id %}" style="display: inline;">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="response" value="rejected">
+                                                    <button type="submit" class="btn btn-danger btn-sm"
+                                                            {% if po.supplier_response == 'rejected' %}disabled{% endif %}
+                                                            title="Mark as Supplier Declined">
+                                                        <i class="fas fa-times"></i> Decline
+                                                    </button>
+                                                </form>
+                                                {% endif %}
+                                                
+                                                <!-- View PDF Button - Always show -->
+                                                <button type="button" class="btn btn-info btn-sm" 
+                                                        onclick="viewPOPDF('{{ po.po_id }}')"
+                                                        title="View PDF">
+                                                    <i class="fas fa-file-pdf"></i> View PDF
+                                                </button>
+                                            </div>
+                                            
+                                            {% if po.supplier_response != 'pending' %}
+                                            <div style="margin-top: 8px; font-size: 11px; color: #666;">
+                                                Responded: {{ po.supplier_response_date|date:"M d, Y"|default:"N/A" }}
+                                            </div>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="7" style="padding: 40px; text-align: center; color: #666;">
+                                            <i class="fas fa-inbox" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
+                                            <p>No purchase orders sent to suppliers yet.</p>
+                                            <p class="muted">Purchase orders will appear here after they are approved and sent to suppliers.</p>
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Statistics Card -->
+                <div class="dashboard-stats" style="margin-top: 30px;">
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-paper-plane"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Sent to Suppliers</div>
+                            <div class="stat-value">{{ sent_to_supplier_count|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-check-circle" style="color: #27ae60;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Accepted</div>
+                            <div class="stat-value">{{ accepted_count|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-times-circle" style="color: #e74c3c;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Rejected</div>
+                            <div class="stat-value">{{ rejected_count|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-clock" style="color: #f39c12;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Pending Response</div>
+                            <div class="stat-value">{{ pending_response_count|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PDF Viewer Modal -->
+            <div id="pdfModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8);">
+                <div class="modal-content" style="background-color: #fefefe; margin: 2% auto; padding: 0; border: 1px solid #888; width: 90%; height: 90%; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+                    <div class="modal-header" style="background: #2c3e50; color: white; padding: 15px 20px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                            <i class="fas fa-file-pdf"></i>
+                            <span id="pdfModalTitle">Purchase Order PDF</span>
+                        </h3>
+                        <span class="close" onclick="closePDFModal()" style="color: white; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+                    </div>
+                    <div class="modal-body" style="padding: 0; height: calc(100% - 60px);">
+                        <iframe id="pdfViewer" style="width: 100%; height: 100%; border: none; border-radius: 0 0 8px 8px;"></iframe>
+                    </div>
+                </div>
+            </div>
 
     <script src="{% static 'main/superadmin.js' %}"></script>
     <script src="{% static 'main/PO.js' %}"></script>
         <script>
-    // Page switching
-    document.querySelectorAll('[data-page]').forEach(function(el){
-        el.addEventListener('click', function(e){
-            e.preventDefault();
-            var page = el.getAttribute('data-page');
-            document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
-            el.classList.add('active');
-            document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
-            var target = document.getElementById(page);
-            if(target) target.classList.add('active');
-            window.scrollTo(0,0);
+        // Page switching
+        document.querySelectorAll('[data-page]').forEach(function(el){
+            el.addEventListener('click', function(e){
+                e.preventDefault();
+                var page = el.getAttribute('data-page');
+                document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+                el.classList.add('active');
+                document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+                var target = document.getElementById(page);
+                if(target) target.classList.add('active');
+                window.scrollTo(0,0);
+            });
         });
-    });
 
-    // Handle requisition selection to populate order summary
-    document.getElementById('requisitionSelect').addEventListener('change', function() {
-        updateSelectedRequisitions();
-        const selectedReqs = Array.from(this.selectedOptions).map(opt => opt.value);
-        if (selectedReqs.length > 0) {
-            fetchRequisitionItems(selectedReqs);
-        } else {
-            resetOrderSummary();
-        }
-    });
-
-    // Update selected requisitions display
-    function updateSelectedRequisitions() {
-        const requisitionSelect = document.getElementById('requisitionSelect');
-        const selectedReqsContainer = document.getElementById('selectedRequisitions');
-        const selectedReqsList = document.getElementById('selectedReqsList');
-        
-        const selectedReqs = Array.from(requisitionSelect.selectedOptions);
-        
-        if (selectedReqs.length > 0) {
-            selectedReqsContainer.style.display = 'block';
-            selectedReqsList.innerHTML = selectedReqs.map(opt => 
-                `<div style="padding: 4px 8px; background: #e8f4fd; margin: 2px 0; border-radius: 4px;">${opt.text}</div>`
-            ).join('');
-        } else {
-            selectedReqsContainer.style.display = 'none';
-        }
-    }
-
-    function fetchRequisitionItems(requisitionIds) {
-        // Show loading state
-        document.getElementById('orderSummary').innerHTML = '<div class="empty">Loading items from selected requisitions...</div>';
-        
-        // Convert array to comma-separated string for URL
-        const reqIdsParam = requisitionIds.join(',');
-        
-        fetch(`/api/get_requisition_items/?req_ids=${reqIdsParam}`, {
-            headers: { 
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRFToken': getCookie('csrftoken')
+        // Handle requisition selection to populate order summary
+        document.getElementById('requisitionSelect').addEventListener('change', function() {
+            updateSelectedRequisitions();
+            const selectedReqs = Array.from(this.selectedOptions).map(opt => opt.value);
+            if (selectedReqs.length > 0) {
+                fetchRequisitionItems(selectedReqs);
+            } else {
+                resetOrderSummary();
             }
-        })
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            return response.json();
-        })
-        .then(data => {
-            console.log('API Response:', data); // Debug log
-            if (data.error) {
-                throw new Error(data.error);
-            }
-            populateOrderSummary(data);
-        })
-        .catch(error => {
-            console.error('Error fetching requisition items:', error);
-            console.error('Full error:', error);
-            document.getElementById('orderSummary').innerHTML = 
-                `<div class="empty" style="color: #e74c3c;">Error loading items: ${error.message}</div>`;
-            document.getElementById('totalAmount').textContent = '$0.00';
         });
-    }
 
-    function populateOrderSummary(data) {
-        const summary = document.getElementById('orderSummary');
-        let totalAmount = 0;
-        
-        console.log('Data structure:', data); // Debug log
-
-        // Check if we have supplier_groups or need to use the old structure
-        if (data.supplier_groups && Object.keys(data.supplier_groups).length > 0) {
-            // New structure with supplier groups
-            populateSupplierGroups(data.supplier_groups);
-            totalAmount = calculateTotalFromSupplierGroups(data.supplier_groups);
-        } else if (data.items && data.items.length > 0) {
-            // Old structure - fallback to simple item list
-            populateSimpleItems(data.items);
-            totalAmount = data.total_amount || calculateTotalFromItems(data.items);
-        } else {
-            summary.innerHTML = '<div class="empty">No items found in the selected requisitions.</div>';
-            document.getElementById('totalAmount').textContent = '$0.00';
-            return;
+        // Update selected requisitions display
+        function updateSelectedRequisitions() {
+            const requisitionSelect = document.getElementById('requisitionSelect');
+            const selectedReqsContainer = document.getElementById('selectedRequisitions');
+            const selectedReqsList = document.getElementById('selectedReqsList');
+            
+            const selectedReqs = Array.from(requisitionSelect.selectedOptions);
+            
+            if (selectedReqs.length > 0) {
+                selectedReqsContainer.style.display = 'block';
+                selectedReqsList.innerHTML = selectedReqs.map(opt => 
+                    `<div style="padding: 4px 8px; background: #e8f4fd; margin: 2px 0; border-radius: 4px;">${opt.text}</div>`
+                ).join('');
+            } else {
+                selectedReqsContainer.style.display = 'none';
+            }
         }
 
-        document.getElementById('totalAmount').textContent = '$' + totalAmount.toFixed(2);
-    }
+        function fetchRequisitionItems(requisitionIds) {
+            // Show loading state
+            document.getElementById('orderSummary').innerHTML = '<div class="empty">Loading items from selected requisitions...</div>';
+            
+            // Convert array to comma-separated string for URL
+            const reqIdsParam = requisitionIds.join(',');
+            
+            fetch(`/api/get_requisition_items/?req_ids=${reqIdsParam}`, {
+                headers: { 
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('API Response:', data); // Debug log
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                populateOrderSummary(data);
+            })
+            .catch(error => {
+                console.error('Error fetching requisition items:', error);
+                console.error('Full error:', error);
+                document.getElementById('orderSummary').innerHTML = 
+                    `<div class="empty" style="color: #e74c3c;">Error loading items: ${error.message}</div>`;
+                document.getElementById('totalAmount').textContent = '$0.00';
+            });
+        }
 
-    function populateSupplierGroups(supplierGroups) {
-        const summary = document.getElementById('orderSummary');
-        let html = '';
+        function populateOrderSummary(data) {
+            const summary = document.getElementById('orderSummary');
+            let totalAmount = 0;
+            
+            console.log('Data structure:', data); // Debug log
 
-        // Add requisition summary
-        html += `
-            <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 4px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <strong>Selected Requisitions:</strong>
-                    <strong>${Object.values(supplierGroups)[0]?.items?.[0]?.requisition_count || 1} requisitions</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <strong>Total Items:</strong>
-                    <strong>${Object.values(supplierGroups).reduce((total, group) => total + group.items.length, 0)} items</strong>
-                </div>
-            </div>
-            <div class="info-note" style="background: #e8f4fd; border: 1px solid #b8daff; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
-                <strong><i class="fas fa-edit"></i> Editing Enabled:</strong> You can adjust quantities and unit costs before generating POs. Stock on hand is shown for reference.
-            </div>
-        `;
+            // Check if we have supplier_groups or need to use the old structure
+            if (data.supplier_groups && Object.keys(data.supplier_groups).length > 0) {
+                // New structure with supplier groups
+                populateSupplierGroups(data.supplier_groups);
+                totalAmount = calculateTotalFromSupplierGroups(data.supplier_groups);
+            } else if (data.items && data.items.length > 0) {
+                // Old structure - fallback to simple item list
+                populateSimpleItems(data.items);
+                totalAmount = data.total_amount || calculateTotalFromItems(data.items);
+            } else {
+                summary.innerHTML = '<div class="empty">No items found in the selected requisitions.</div>';
+                document.getElementById('totalAmount').textContent = '$0.00';
+                return;
+            }
 
-        Object.entries(supplierGroups).forEach(([supplierId, supplierData]) => {
-            const supplier = supplierData.supplier;
-            const items = supplierData.items;
-            let supplierTotal = 0;
+            document.getElementById('totalAmount').textContent = '$' + totalAmount.toFixed(2);
+        }
 
+        function populateSupplierGroups(supplierGroups) {
+            const summary = document.getElementById('orderSummary');
+            let html = '';
+
+            // Add requisition summary
             html += `
-                <div class="supplier-group" style="margin-bottom: 25px; padding: 15px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #3498db;">
-                        <h4 style="margin: 0; color: #2c3e50;">${supplier.name}</h4>
-                        <div style="font-weight: bold; color: #27ae60;">Supplier Total: $<span class="supplier-total">0.00</span></div>
+                <div style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <strong>Selected Requisitions:</strong>
+                        <strong>${Object.values(supplierGroups)[0]?.items?.[0]?.requisition_count || 1} requisitions</strong>
                     </div>
-                    <div class="supplier-items">
-                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
-                            <div>Item Name</div>
-                            <div style="text-align: center;">Stock</div>
-                            <div style="text-align: center;">Req #</div>
-                            <div style="text-align: center;">Quantity</div>
-                            <div style="text-align: center;">Unit Cost</div>
-                            <div style="text-align: right;">Total Cost</div>
-                            <div style="text-align: center;">Actions</div>
-                        </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <strong>Total Items:</strong>
+                        <strong>${Object.values(supplierGroups).reduce((total, group) => total + group.items.length, 0)} items</strong>
+                    </div>
+                </div>
+                <div class="info-note" style="background: #e8f4fd; border: 1px solid #b8daff; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                    <strong><i class="fas fa-edit"></i> Editing Enabled:</strong> You can adjust quantities and unit costs before generating POs. Stock on hand is shown for reference.
+                </div>
             `;
 
-            items.forEach(function(item, index) {
-                const quantity = item.quantity_requested || 0;
-                const unitCost = parseFloat(item.unit_cost) || 0;
-                const itemTotal = quantity * unitCost;
-                supplierTotal += itemTotal;
-                const stockOnHand = item.stock_on_hand || 0;
+            Object.entries(supplierGroups).forEach(([supplierId, supplierData]) => {
+                const supplier = supplierData.supplier;
+                const items = supplierData.items;
+                let supplierTotal = 0;
 
                 html += `
-                    <div class="supplier-item editable-item" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;" data-item-id="${item.item.item_id}" data-supplier-id="${supplierId}" data-req-id="${item.requisition_id}">
-                        <div style="font-weight: 500;">
-                            ${item.item.name}
-                            <div style="font-size: 11px; color: #666; margin-top: 2px;">${item.item.unit || 'units'}</div>
+                    <div class="supplier-group" style="margin-bottom: 25px; padding: 15px; border: 1px solid #e0e0e0; border-radius: 8px; background: #fafafa;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #3498db;">
+                            <h4 style="margin: 0; color: #2c3e50;">${supplier.name}</h4>
+                            <div style="font-weight: bold; color: #27ae60;">Supplier Total: $<span class="supplier-total">0.00</span></div>
                         </div>
-                        <div style="text-align: center; font-size: 12px; color: ${stockOnHand < quantity ? '#e74c3c' : '#27ae60'}">
-                            ${stockOnHand}
-                            ${stockOnHand < quantity ? '<br><small style="color: #e74c3c;">Low Stock</small>' : ''}
+                        <div class="supplier-items">
+                            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
+                                <div>Item Name</div>
+                                <div style="text-align: center;">Stock</div>
+                                <div style="text-align: center;">Req #</div>
+                                <div style="text-align: center;">Quantity</div>
+                                <div style="text-align: center;">Unit Cost</div>
+                                <div style="text-align: right;">Total Cost</div>
+                                <div style="text-align: center;">Actions</div>
+                            </div>
+                `;
+
+                items.forEach(function(item, index) {
+                    const quantity = item.quantity_requested || 0;
+                    const unitCost = parseFloat(item.unit_cost) || 0;
+                    const itemTotal = quantity * unitCost;
+                    supplierTotal += itemTotal;
+                    const stockOnHand = item.stock_on_hand || 0;
+
+                    html += `
+                        <div class="supplier-item editable-item" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;" data-item-id="${item.item.item_id}" data-supplier-id="${supplierId}" data-req-id="${item.requisition_id}">
+                            <div style="font-weight: 500;">
+                                ${item.item.name}
+                                <div style="font-size: 11px; color: #666; margin-top: 2px;">${item.item.unit || 'units'}</div>
+                            </div>
+                            <div style="text-align: center; font-size: 12px; color: ${stockOnHand < quantity ? '#e74c3c' : '#27ae60'}">
+                                ${stockOnHand}
+                                ${stockOnHand < quantity ? '<br><small style="color: #e74c3c;">Low Stock</small>' : ''}
+                            </div>
+                            <div style="text-align: center; font-size: 12px; color: #666;">${item.requisition_id}</div>
+                            <div style="text-align: center;">
+                                <input type="number" 
+                                    class="quantity-input" 
+                                    value="${quantity}" 
+                                    min="1" 
+                                    style="width: 70px; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 3px;"
+                                    data-original="${quantity}">
+                            </div>
+                            <div style="text-align: center;">
+                                <input type="number" 
+                                    class="unit-cost-input" 
+                                    value="${unitCost.toFixed(2)}" 
+                                    min="0" 
+                                    step="0.01" 
+                                    style="width: 80px; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 3px;"
+                                    data-original="${unitCost.toFixed(2)}">
+                            </div>
+                            <div style="text-align: right; font-weight: 600;" class="item-total">$${itemTotal.toFixed(2)}</div>
+                            <div style="text-align: center;">
+                                <button class="btn-reset" style="padding: 4px 8px; background: #6c757d; color: white; border: none; border-radius: 3px; font-size: 11px; cursor: pointer;" title="Reset to original values">
+                                    <i class="fas fa-undo"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div style="text-align: center; font-size: 12px; color: #666;">${item.requisition_id}</div>
-                        <div style="text-align: center;">
-                            <input type="number" 
-                                   class="quantity-input" 
-                                   value="${quantity}" 
-                                   min="1" 
-                                   style="width: 70px; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 3px;"
-                                   data-original="${quantity}">
+                    `;
+                });
+
+                // Update supplier total in the HTML
+                html = html.replace('$<span class="supplier-total">0.00</span>', `$${supplierTotal.toFixed(2)}`);
+
+                html += `
                         </div>
-                        <div style="text-align: center;">
-                            <input type="number" 
-                                   class="unit-cost-input" 
-                                   value="${unitCost.toFixed(2)}" 
-                                   min="0" 
-                                   step="0.01" 
-                                   style="width: 80px; padding: 4px; text-align: center; border: 1px solid #ddd; border-radius: 3px;"
-                                   data-original="${unitCost.toFixed(2)}">
-                        </div>
-                        <div style="text-align: right; font-weight: 600;" class="item-total">$${itemTotal.toFixed(2)}</div>
-                        <div style="text-align: center;">
-                            <button class="btn-reset" style="padding: 4px 8px; background: #6c757d; color: white; border: none; border-radius: 3px; font-size: 11px; cursor: pointer;" title="Reset to original values">
-                                <i class="fas fa-undo"></i>
-                            </button>
+                        <div style="margin-top: 10px; font-size: 12px; color: #666;">
+                            <strong>Contact:</strong> ${supplier.contact_person || 'N/A'} | ${supplier.email || 'N/A'} | ${supplier.phone_number || 'N/A'}
                         </div>
                     </div>
                 `;
             });
 
-            // Update supplier total in the HTML
-            html = html.replace('$<span class="supplier-total">0.00</span>', `$${supplierTotal.toFixed(2)}`);
-
+            // Add summary statistics
             html += `
+                <div style="margin-top: 20px; padding: 15px; background: #e8f4fd; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <strong>Total Suppliers:</strong>
+                        <strong>${Object.keys(supplierGroups).length} suppliers</strong>
                     </div>
-                    <div style="margin-top: 10px; font-size: 12px; color: #666;">
-                        <strong>Contact:</strong> ${supplier.contact_person || 'N/A'} | ${supplier.email || 'N/A'} | ${supplier.phone_number || 'N/A'}
+                    <div style="display: flex; justify-content: space-between;">
+                        <strong>Purchase Orders to Create:</strong>
+                        <strong>${Object.keys(supplierGroups).length} POs</strong>
                     </div>
                 </div>
             `;
-        });
 
-        // Add summary statistics
-        html += `
-            <div style="margin-top: 20px; padding: 15px; background: #e8f4fd; border-radius: 4px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <strong>Total Suppliers:</strong>
-                    <strong>${Object.keys(supplierGroups).length} suppliers</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between;">
-                    <strong>Purchase Orders to Create:</strong>
-                    <strong>${Object.keys(supplierGroups).length} POs</strong>
-                </div>
-            </div>
-        `;
+            summary.innerHTML = html;
+            
+            // Add event listeners for editable fields
+            addEditableFieldListeners();
+        }
 
-        summary.innerHTML = html;
-        
-        // Add event listeners for editable fields
-        addEditableFieldListeners();
-    }
+        function addEditableFieldListeners() {
+            // Quantity input change
+            document.querySelectorAll('.quantity-input').forEach(input => {
+                input.addEventListener('change', function() {
+                    updateItemTotal(this);
+                    updateSupplierTotal(this);
+                    updateGrandTotal();
+                });
+                
+                // Also update on input for real-time feedback
+                input.addEventListener('input', function() {
+                    updateItemTotal(this);
+                    updateSupplierTotal(this);
+                    updateGrandTotal();
+                });
+            });
 
-    function addEditableFieldListeners() {
-        // Quantity input change
-        document.querySelectorAll('.quantity-input').forEach(input => {
-            input.addEventListener('change', function() {
-                updateItemTotal(this);
-                updateSupplierTotal(this);
-                updateGrandTotal();
+            // Unit cost input change
+            document.querySelectorAll('.unit-cost-input').forEach(input => {
+                input.addEventListener('change', function() {
+                    updateItemTotal(this);
+                    updateSupplierTotal(this);
+                    updateGrandTotal();
+                });
+                
+                // Also update on input for real-time feedback
+                input.addEventListener('input', function() {
+                    updateItemTotal(this);
+                    updateSupplierTotal(this);
+                    updateGrandTotal();
+                });
+            });
+
+            // Reset buttons
+            document.querySelectorAll('.btn-reset').forEach(button => {
+                button.addEventListener('click', function() {
+                    const itemRow = this.closest('.editable-item');
+                    const quantityInput = itemRow.querySelector('.quantity-input');
+                    const unitCostInput = itemRow.querySelector('.unit-cost-input');
+                    
+                    quantityInput.value = quantityInput.getAttribute('data-original');
+                    unitCostInput.value = unitCostInput.getAttribute('data-original');
+                    
+                    updateItemTotal(quantityInput);
+                    updateSupplierTotal(quantityInput);
+                    updateGrandTotal();
+                });
+            });
+        }
+
+        function updateItemTotal(inputElement) {
+            const itemRow = inputElement.closest('.editable-item');
+            const quantityInput = itemRow.querySelector('.quantity-input');
+            const unitCostInput = itemRow.querySelector('.unit-cost-input');
+            const totalElement = itemRow.querySelector('.item-total');
+            
+            const quantity = parseFloat(quantityInput.value) || 0;
+            const unitCost = parseFloat(unitCostInput.value) || 0;
+            const total = quantity * unitCost;
+            
+            totalElement.textContent = '$' + total.toFixed(2);
+            
+            // Highlight if value changed from original
+            const originalQuantity = parseFloat(quantityInput.getAttribute('data-original'));
+            const originalUnitCost = parseFloat(unitCostInput.getAttribute('data-original'));
+            
+            if (quantity !== originalQuantity) {
+                quantityInput.style.borderColor = '#3498db';
+                quantityInput.style.backgroundColor = '#e8f4fd';
+            } else {
+                quantityInput.style.borderColor = '#ddd';
+                quantityInput.style.backgroundColor = '';
+            }
+            
+            if (unitCost !== originalUnitCost) {
+                unitCostInput.style.borderColor = '#3498db';
+                unitCostInput.style.backgroundColor = '#e8f4fd';
+            } else {
+                unitCostInput.style.borderColor = '#ddd';
+                unitCostInput.style.backgroundColor = '';
+            }
+        }
+
+        function updateSupplierTotal(inputElement) {
+            const supplierGroup = inputElement.closest('.supplier-group');
+            const supplierTotalElement = supplierGroup.querySelector('.supplier-total');
+            const items = supplierGroup.querySelectorAll('.editable-item');
+            
+            let supplierTotal = 0;
+            items.forEach(item => {
+                const quantity = parseFloat(item.querySelector('.quantity-input').value) || 0;
+                const unitCost = parseFloat(item.querySelector('.unit-cost-input').value) || 0;
+                supplierTotal += quantity * unitCost;
             });
             
-            // Also update on input for real-time feedback
-            input.addEventListener('input', function() {
-                updateItemTotal(this);
-                updateSupplierTotal(this);
-                updateGrandTotal();
-            });
-        });
+            supplierTotalElement.textContent = supplierTotal.toFixed(2);
+        }
 
-        // Unit cost input change
-        document.querySelectorAll('.unit-cost-input').forEach(input => {
-            input.addEventListener('change', function() {
-                updateItemTotal(this);
-                updateSupplierTotal(this);
-                updateGrandTotal();
+        function updateGrandTotal() {
+            const supplierGroups = document.querySelectorAll('.supplier-group');
+            let grandTotal = 0;
+            
+            supplierGroups.forEach(group => {
+                const supplierTotal = parseFloat(group.querySelector('.supplier-total').textContent) || 0;
+                grandTotal += supplierTotal;
             });
             
-            // Also update on input for real-time feedback
-            input.addEventListener('input', function() {
-                updateItemTotal(this);
-                updateSupplierTotal(this);
-                updateGrandTotal();
-            });
-        });
+            document.getElementById('totalAmount').textContent = '$' + grandTotal.toFixed(2);
+        }
 
-        // Reset buttons
-        document.querySelectorAll('.btn-reset').forEach(button => {
-            button.addEventListener('click', function() {
-                const itemRow = this.closest('.editable-item');
+        function populateSimpleItems(items) {
+            const summary = document.getElementById('orderSummary');
+            let html = `
+                <div class="info-note" style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+                    <strong>Note:</strong> Items are not yet grouped by supplier. Suppliers will be assigned when generating POs.
+                </div>
+                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
+                    <div>Item Name</div>
+                    <div style="text-align: center;">Quantity</div>
+                    <div style="text-align: center;">Unit Cost</div>
+                    <div style="text-align: right;">Total Cost</div>
+                </div>
+            `;
+
+            items.forEach(function(item) {
+                const quantity = item.quantity_requested || 0;
+                const unitCost = parseFloat(item.unit_cost) || 0;
+                const itemTotal = quantity * unitCost;
+
+                html += `
+                    <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                        <div style="font-weight: 500;">${item.item.name}</div>
+                        <div style="text-align: center;">${quantity} ${item.item.unit || 'units'}</div>
+                        <div style="text-align: center;">$${unitCost.toFixed(2)}</div>
+                        <div style="text-align: right; font-weight: 600;">$${itemTotal.toFixed(2)}</div>
+                    </div>
+                `;
+            });
+
+            summary.innerHTML = html;
+        }
+
+        function calculateTotalFromSupplierGroups(supplierGroups) {
+            let total = 0;
+            Object.values(supplierGroups).forEach(supplierData => {
+                supplierData.items.forEach(item => {
+                    total += (item.quantity_requested || 0) * (parseFloat(item.unit_cost) || 0);
+                });
+            });
+            return total;
+        }
+
+        function calculateTotalFromItems(items) {
+            let total = 0;
+            items.forEach(item => {
+                total += (item.quantity_requested || 0) * (parseFloat(item.unit_cost) || 0);
+            });
+            return total;
+        }
+
+        // Utility function to get CSRF token
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        // Reset order summary
+        function resetOrderSummary() {
+            document.getElementById('orderSummary').innerHTML = '<div class="empty">Select requisitions to see items grouped by supplier.</div>';
+            document.getElementById('totalAmount').textContent = '$0.00';
+            const selectedReqsContainer = document.getElementById('selectedRequisitions');
+            if (selectedReqsContainer) {
+                selectedReqsContainer.style.display = 'none';
+            }
+        }
+
+        // Form submission - collect edited data
+        document.getElementById('purchaseOrderForm').addEventListener('submit', function(e) {
+            // Validate requisitions are selected
+            const requisitionSelect = document.getElementById('requisitionSelect');
+            const selectedReqs = Array.from(requisitionSelect.selectedOptions).map(opt => opt.value);
+            if (selectedReqs.length === 0) {
+                e.preventDefault();
+                alert('Please select at least one approved requisition');
+                return false;
+            }
+
+            // Collect all edited items
+            const editedItems = [];
+            document.querySelectorAll('.editable-item').forEach(itemRow => {
+                const itemId = itemRow.getAttribute('data-item-id');
+                const supplierId = itemRow.getAttribute('data-supplier-id');
+                const requisitionId = itemRow.getAttribute('data-req-id');
                 const quantityInput = itemRow.querySelector('.quantity-input');
                 const unitCostInput = itemRow.querySelector('.unit-cost-input');
                 
-                quantityInput.value = quantityInput.getAttribute('data-original');
-                unitCostInput.value = unitCostInput.getAttribute('data-original');
+                const originalQuantity = parseFloat(quantityInput.getAttribute('data-original'));
+                const originalUnitCost = parseFloat(unitCostInput.getAttribute('data-original'));
+                const editedQuantity = parseFloat(quantityInput.value) || 0;
+                const editedUnitCost = parseFloat(unitCostInput.value) || 0;
                 
-                updateItemTotal(quantityInput);
-                updateSupplierTotal(quantityInput);
-                updateGrandTotal();
+                // Only include if values were changed
+                if (originalQuantity !== editedQuantity || originalUnitCost !== editedUnitCost) {
+                    editedItems.push({
+                        item_id: itemId,
+                        supplier_id: supplierId,
+                        requisition_id: requisitionId,
+                        original_quantity: originalQuantity,
+                        edited_quantity: editedQuantity,
+                        original_unit_cost: originalUnitCost,
+                        edited_unit_cost: editedUnitCost
+                    });
+                }
             });
+            
+            // Add edited items to form data
+            const editedItemsInput = document.createElement('input');
+            editedItemsInput.type = 'hidden';
+            editedItemsInput.name = 'edited_items';
+            editedItemsInput.value = JSON.stringify(editedItems);
+            this.appendChild(editedItemsInput);
+            
+            // Show loading state
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating POs...';
+            submitBtn.disabled = true;
+            
+            // Re-enable button if form submission fails
+            setTimeout(() => {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }, 5000);
         });
-    }
 
-    function updateItemTotal(inputElement) {
-        const itemRow = inputElement.closest('.editable-item');
-        const quantityInput = itemRow.querySelector('.quantity-input');
-        const unitCostInput = itemRow.querySelector('.unit-cost-input');
-        const totalElement = itemRow.querySelector('.item-total');
-        
-        const quantity = parseFloat(quantityInput.value) || 0;
-        const unitCost = parseFloat(unitCostInput.value) || 0;
-        const total = quantity * unitCost;
-        
-        totalElement.textContent = '$' + total.toFixed(2);
-        
-        // Highlight if value changed from original
-        const originalQuantity = parseFloat(quantityInput.getAttribute('data-original'));
-        const originalUnitCost = parseFloat(unitCostInput.getAttribute('data-original'));
-        
-        if (quantity !== originalQuantity) {
-            quantityInput.style.borderColor = '#3498db';
-            quantityInput.style.backgroundColor = '#e8f4fd';
-        } else {
-            quantityInput.style.borderColor = '#ddd';
-            quantityInput.style.backgroundColor = '';
+        // PO Logs filtering functionality - IMPROVED
+        function filterLogs() {
+            const statusFilter = document.getElementById('statusFilter').value.toLowerCase();
+            const dateFrom = document.getElementById('dateFrom').value;
+            const dateTo = document.getElementById('dateTo').value;
+            
+            let visibleCount = 0;
+            const totalCount = document.querySelectorAll('.po-log-item').length;
+            
+            console.log(`Filtering - Status: ${statusFilter}, Date From: ${dateFrom}, Date To: ${dateTo}`);
+            console.log(`Total POs found: ${totalCount}`);
+            
+            document.querySelectorAll('.po-log-item').forEach(item => {
+                let show = true;
+                
+                // Status filter
+                if (statusFilter && statusFilter !== '') {
+                    const itemStatus = item.getAttribute('data-status');
+                    if (itemStatus !== statusFilter) {
+                        show = false;
+                    }
+                }
+                
+                // Date filter - use created date
+                if (dateFrom || dateTo) {
+                    const itemDate = item.getAttribute('data-date');
+                    if (itemDate) {
+                        if (dateFrom && itemDate < dateFrom) {
+                            show = false;
+                        }
+                        if (dateTo && itemDate > dateTo) {
+                            show = false;
+                        }
+                    }
+                }
+                
+                if (show) {
+                    item.style.display = 'flex';
+                    visibleCount++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            
+            console.log(`Filter result: ${visibleCount} out of ${totalCount} POs visible`);
+            
+            // Show/hide no results message
+            const noResultsMsg = document.getElementById('noResultsMessage');
+            if (visibleCount === 0 && totalCount > 0) {
+                if (!noResultsMsg) {
+                    const container = document.querySelector('#po-logs .list');
+                    const msg = document.createElement('div');
+                    msg.className = 'empty';
+                    msg.id = 'noResultsMessage';
+                    msg.textContent = 'No purchase orders match the current filters.';
+                    container.appendChild(msg);
+                } else {
+                    noResultsMsg.style.display = 'block';
+                }
+            } else if (noResultsMsg) {
+                noResultsMsg.style.display = 'none';
+            }
         }
-        
-        if (unitCost !== originalUnitCost) {
-            unitCostInput.style.borderColor = '#3498db';
-            unitCostInput.style.backgroundColor = '#e8f4fd';
-        } else {
-            unitCostInput.style.borderColor = '#ddd';
-            unitCostInput.style.backgroundColor = '';
+
+        function resetLogsFilters() {
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('dateFrom').value = '';
+            document.getElementById('dateTo').value = '';
+            
+            // Show all items
+            document.querySelectorAll('.po-log-item').forEach(item => {
+                item.style.display = 'flex';
+            });
+            
+            // Hide any no results message
+            const noResultsMsg = document.getElementById('noResultsMessage');
+            if (noResultsMsg) {
+                noResultsMsg.style.display = 'none';
+            }
+            
+            console.log('Filters reset - showing all POs');
         }
-    }
 
-    function updateSupplierTotal(inputElement) {
-        const supplierGroup = inputElement.closest('.supplier-group');
-        const supplierTotalElement = supplierGroup.querySelector('.supplier-total');
-        const items = supplierGroup.querySelectorAll('.editable-item');
-        
-        let supplierTotal = 0;
-        items.forEach(item => {
-            const quantity = parseFloat(item.querySelector('.quantity-input').value) || 0;
-            const unitCost = parseFloat(item.querySelector('.unit-cost-input').value) || 0;
-            supplierTotal += quantity * unitCost;
-        });
-        
-        supplierTotalElement.textContent = supplierTotal.toFixed(2);
-    }
+        function viewPODetails(poId) {
+            alert(`View details for PO #${poId}`);
+            // Future: window.location.href = `/dashboard/purchase-orders/${poId}/`;
+        }
 
-    function updateGrandTotal() {
-        const supplierGroups = document.querySelectorAll('.supplier-group');
-        let grandTotal = 0;
-        
-        supplierGroups.forEach(group => {
-            const supplierTotal = parseFloat(group.querySelector('.supplier-total').textContent) || 0;
-            grandTotal += supplierTotal;
-        });
-        
-        document.getElementById('totalAmount').textContent = '$' + grandTotal.toFixed(2);
-    }
-
-    function populateSimpleItems(items) {
-        const summary = document.getElementById('orderSummary');
-        let html = `
-            <div class="info-note" style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
-                <strong>Note:</strong> Items are not yet grouped by supplier. Suppliers will be assigned when generating POs.
-            </div>
-            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; padding: 10px; background: #f8f9fa; font-weight: bold; border-radius: 4px; margin-bottom: 10px;">
-                <div>Item Name</div>
-                <div style="text-align: center;">Quantity</div>
-                <div style="text-align: center;">Unit Cost</div>
-                <div style="text-align: right;">Total Cost</div>
-            </div>
-        `;
-
-        items.forEach(function(item) {
-            const quantity = item.quantity_requested || 0;
-            const unitCost = parseFloat(item.unit_cost) || 0;
-            const itemTotal = quantity * unitCost;
-
-            html += `
-                <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
-                    <div style="font-weight: 500;">${item.item.name}</div>
-                    <div style="text-align: center;">${quantity} ${item.item.unit || 'units'}</div>
-                    <div style="text-align: center;">$${unitCost.toFixed(2)}</div>
-                    <div style="text-align: right; font-weight: 600;">$${itemTotal.toFixed(2)}</div>
+        // PDF Viewer Functions
+        function viewPOPDF(poId) {
+            console.log('Loading PDF for PO:', poId);
+            
+            const modal = document.getElementById('pdfModal');
+            const pdfViewer = document.getElementById('pdfViewer');
+            const modalTitle = document.getElementById('pdfModalTitle');
+            
+            // Set modal title
+            modalTitle.textContent = `PO #${poId} - PDF`;
+            
+            // Show loading state
+            pdfViewer.src = 'about:blank';
+            pdfViewer.innerHTML = `
+                <div style="display: flex; justify-content: center; align-items: center; height: 100%; flex-direction: column; color: #666;">
+                    <i class="fas fa-spinner fa-spin" style="font-size: 48px; margin-bottom: 16px;"></i>
+                    <h3>Loading PDF...</h3>
+                    <p>Loading purchase order PDF for PO #${poId}</p>
+                    <p style="font-size: 12px; margin-top: 10px;">If this takes too long, there might be an issue with the PDF generation.</p>
                 </div>
             `;
-        });
-
-        summary.innerHTML = html;
-    }
-
-    function calculateTotalFromSupplierGroups(supplierGroups) {
-        let total = 0;
-        Object.values(supplierGroups).forEach(supplierData => {
-            supplierData.items.forEach(item => {
-                total += (item.quantity_requested || 0) * (parseFloat(item.unit_cost) || 0);
+            
+            // Show modal
+            modal.style.display = 'block';
+            
+            // Set PDF source
+            const pdfUrl = `/dashboard/purchase-orders/pdf/${poId}/`;
+            console.log('PDF URL:', pdfUrl);
+            
+            // Get CSRF token
+            function getCSRFToken() {
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
+                return csrfToken ? csrfToken.value : '';
+            }
+            
+            // Test the URL first with a HEAD request
+            fetch(pdfUrl, { 
+                method: 'HEAD',
+                headers: {
+                    'X-CSRFToken': getCSRFToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                console.log('HEAD response status:', response.status);
+                if (response.ok) {
+                    // URL is accessible, load the PDF
+                    pdfViewer.src = pdfUrl;
+                } else {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+            })
+            .catch(error => {
+                console.error('Error accessing PDF URL:', error);
+                showPDFError(pdfViewer, poId, error.message);
             });
-        });
-        return total;
-    }
-
-    function calculateTotalFromItems(items) {
-        let total = 0;
-        items.forEach(item => {
-            total += (item.quantity_requested || 0) * (parseFloat(item.unit_cost) || 0);
-        });
-        return total;
-    }
-
-    // Utility function to get CSRF token
-    function getCookie(name) {
-        let cookieValue = null;
-        if (document.cookie && document.cookie !== '') {
-            const cookies = document.cookie.split(';');
-            for (let i = 0; i < cookies.length; i++) {
-                const cookie = cookies[i].trim();
-                if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                    break;
-                }
-            }
-        }
-        return cookieValue;
-    }
-
-    // Reset order summary
-    function resetOrderSummary() {
-        document.getElementById('orderSummary').innerHTML = '<div class="empty">Select requisitions to see items grouped by supplier.</div>';
-        document.getElementById('totalAmount').textContent = '$0.00';
-        const selectedReqsContainer = document.getElementById('selectedRequisitions');
-        if (selectedReqsContainer) {
-            selectedReqsContainer.style.display = 'none';
-        }
-    }
-
-    // Form submission - collect edited data
-    document.getElementById('purchaseOrderForm').addEventListener('submit', function(e) {
-        // Validate requisitions are selected
-        const requisitionSelect = document.getElementById('requisitionSelect');
-        const selectedReqs = Array.from(requisitionSelect.selectedOptions).map(opt => opt.value);
-        if (selectedReqs.length === 0) {
-            e.preventDefault();
-            alert('Please select at least one approved requisition');
-            return false;
-        }
-
-        // Collect all edited items
-        const editedItems = [];
-        document.querySelectorAll('.editable-item').forEach(itemRow => {
-            const itemId = itemRow.getAttribute('data-item-id');
-            const supplierId = itemRow.getAttribute('data-supplier-id');
-            const requisitionId = itemRow.getAttribute('data-req-id');
-            const quantityInput = itemRow.querySelector('.quantity-input');
-            const unitCostInput = itemRow.querySelector('.unit-cost-input');
             
-            const originalQuantity = parseFloat(quantityInput.getAttribute('data-original'));
-            const originalUnitCost = parseFloat(unitCostInput.getAttribute('data-original'));
-            const editedQuantity = parseFloat(quantityInput.value) || 0;
-            const editedUnitCost = parseFloat(unitCostInput.value) || 0;
+            // Handle PDF load events
+            pdfViewer.onload = function() {
+                console.log('PDF loaded successfully for PO:', poId);
+            };
             
-            // Only include if values were changed
-            if (originalQuantity !== editedQuantity || originalUnitCost !== editedUnitCost) {
-                editedItems.push({
-                    item_id: itemId,
-                    supplier_id: supplierId,
-                    requisition_id: requisitionId,
-                    original_quantity: originalQuantity,
-                    edited_quantity: editedQuantity,
-                    original_unit_cost: originalUnitCost,
-                    edited_unit_cost: editedUnitCost
-                });
+            pdfViewer.onerror = function() {
+                console.error('Error loading PDF for PO:', poId);
+                showPDFError(pdfViewer, poId, 'Failed to load PDF content');
+            };
+        }
+
+        function showPDFError(pdfViewer, poId, errorMessage) {
+            pdfViewer.innerHTML = `
+                <div style="display: flex; justify-content: center; align-items: center; height: 100%; flex-direction: column; color: #666; padding: 20px; text-align: center;">
+                    <i class="fas fa-exclamation-triangle" style="font-size: 48px; margin-bottom: 16px; color: #e74c3c;"></i>
+                    <h3>Error Loading PDF</h3>
+                    <p>Unable to load the PDF for PO #${poId}</p>
+                    <p style="font-size: 14px; color: #e74c3c; margin: 10px 0;">Error: ${errorMessage}</p>
+                    <p style="font-size: 12px; margin-top: 10px;">Possible causes:</p>
+                    <ul style="text-align: left; font-size: 12px; margin: 10px 0;">
+                        <li>The PDF may not have been generated yet</li>
+                        <li>There might be a permission issue</li>
+                        <li>The purchase order might not exist</li>
+                        <li>There could be a server error</li>
+                    </ul>
+                    <div style="margin-top: 20px;">
+                        <button onclick="window.open('/dashboard/purchase-orders/pdf/${poId}/', '_blank')" 
+                                class="btn btn-primary" 
+                                style="margin: 5px; padding: 8px 16px;">
+                            <i class="fas fa-external-link-alt"></i> Open in New Tab
+                        </button>
+                        <button onclick="closePDFModal()" 
+                                class="btn btn-secondary" 
+                                style="margin: 5px; padding: 8px 16px;">
+                            <i class="fas fa-times"></i> Close
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closePDFModal() {
+            const modal = document.getElementById('pdfModal');
+            const pdfViewer = document.getElementById('pdfViewer');
+            
+            // Stop PDF loading
+            pdfViewer.src = 'about:blank';
+            modal.style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('pdfModal');
+            if (event.target === modal) {
+                closePDFModal();
+            }
+        }
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(event) {
+            const modal = document.getElementById('pdfModal');
+            if (event.key === 'Escape' && modal.style.display === 'block') {
+                closePDFModal();
             }
         });
-        
-        // Add edited items to form data
-        const editedItemsInput = document.createElement('input');
-        editedItemsInput.type = 'hidden';
-        editedItemsInput.name = 'edited_items';
-        editedItemsInput.value = JSON.stringify(editedItems);
-        this.appendChild(editedItemsInput);
-        
-        // Show loading state
-        const submitBtn = this.querySelector('button[type="submit"]');
-        const originalText = submitBtn.innerHTML;
-        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating POs...';
-        submitBtn.disabled = true;
-        
-        // Re-enable button if form submission fails
-        setTimeout(() => {
-            submitBtn.innerHTML = originalText;
-            submitBtn.disabled = false;
-        }, 5000);
-    });
 
-    // PO Logs filtering functionality - UPDATED FOR LOGS
-function filterLogs() {
-    const actionFilter = document.getElementById('actionFilter').value.toLowerCase();
-    const dateFrom = document.getElementById('dateFrom').value;
-    const dateTo = document.getElementById('dateTo').value;
-    
-    let visibleCount = 0;
-    const totalCount = document.querySelectorAll('.po-log-item').length;
-    
-    console.log(`Filtering - Action: ${actionFilter}, Date From: ${dateFrom}, Date To: ${dateTo}`);
-    console.log(`Total Logs found: ${totalCount}`);
-    
-    document.querySelectorAll('.po-log-item').forEach(item => {
-        let show = true;
-        
-        // Action filter
-        if (actionFilter && actionFilter !== '') {
-            const itemAction = item.getAttribute('data-action');
-            console.log(`Item action: ${itemAction}, Filter: ${actionFilter}`);
-            if (itemAction !== actionFilter) {
-                show = false;
+        // Initialize when DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize PO Logs date filters
+            initializePOLogs();
+            
+            // Log initial state for debugging
+            const poLogsCount = document.querySelectorAll('.po-log-item').length;
+            console.log(`PO Logs initialized: ${poLogsCount} purchase orders loaded`);
+        });
+
+        function initializePOLogs() {
+            // Set default date range to last 30 days for PO Logs
+            const dateTo = new Date();
+            const dateFrom = new Date();
+            dateFrom.setDate(dateFrom.getDate() - 30);
+            
+            const dateFromElem = document.getElementById('dateFrom');
+            const dateToElem = document.getElementById('dateTo');
+            
+            if (dateFromElem) {
+                dateFromElem.value = dateFrom.toISOString().split('T')[0];
+            }
+            if (dateToElem) {
+                dateToElem.value = dateTo.toISOString().split('T')[0];
+            }
+            
+            // Auto-apply filters if we have PO logs
+            const poLogsCount = document.querySelectorAll('.po-log-item').length;
+            if (poLogsCount > 0) {
+                console.log(`Auto-applying filters to ${poLogsCount} POs`);
+                filterLogs();
             }
         }
-        
-        // Date filter
-        if (dateFrom || dateTo) {
-            const itemDate = item.getAttribute('data-date');
-            console.log(`Item date: ${itemDate}`);
-            if (itemDate) {
-                if (dateFrom && itemDate < dateFrom) {
-                    show = false;
-                }
-                if (dateTo && itemDate > dateTo) {
-                    show = false;
-                }
-            }
-        }
-        
-        if (show) {
-            item.style.display = 'flex';
-            visibleCount++;
-        } else {
-            item.style.display = 'none';
-        }
-    });
-    
-    console.log(`Filter result: ${visibleCount} out of ${totalCount} logs visible`);
-    
-    // Show/hide no results message
-    const noResultsMsg = document.getElementById('noResultsMessage');
-    if (visibleCount === 0 && totalCount > 0) {
-        if (!noResultsMsg) {
-            const container = document.querySelector('#po-logs .list');
-            container.innerHTML += '<div class="empty" id="noResultsMessage">No purchase order logs match the current filters.</div>';
-        } else {
-            noResultsMsg.style.display = 'block';
-        }
-    } else if (noResultsMsg) {
-        noResultsMsg.style.display = 'none';
-    }
-}
-
-function resetLogsFilters() {
-    document.getElementById('actionFilter').value = '';
-    document.getElementById('dateFrom').value = '';
-    document.getElementById('dateTo').value = '';
-    
-    // Show all items
-    document.querySelectorAll('.po-log-item').forEach(item => {
-        item.style.display = 'flex';
-    });
-    
-    // Hide any no results message
-    const noResultsMsg = document.getElementById('noResultsMessage');
-    if (noResultsMsg) {
-        noResultsMsg.style.display = 'none';
-    }
-    
-    console.log('Filters reset - showing all logs');
-}
-
-    function viewPODetails(poId) {
-        alert(`View details for PO #${poId}`);
-        // Future: window.location.href = `/dashboard/purchase-orders/${poId}/`;
-    }
-
-    // Initialize when DOM is loaded
-    document.addEventListener('DOMContentLoaded', function() {
-        // Initialize PO Logs date filters
-        initializePOLogs();
-        
-        // Log initial state for debugging
-        const poLogsCount = document.querySelectorAll('.po-log-item').length;
-        console.log(`PO Logs initialized: ${poLogsCount} purchase orders loaded`);
-    });
-
-    function initializePOLogs() {
-        // Set default date range to last 30 days for PO Logs
-        const dateTo = new Date();
-        const dateFrom = new Date();
-        dateFrom.setDate(dateFrom.getDate() - 30);
-        
-        const dateFromElem = document.getElementById('dateFrom');
-        const dateToElem = document.getElementById('dateTo');
-        
-        if (dateFromElem) {
-            dateFromElem.value = dateFrom.toISOString().split('T')[0];
-        }
-        if (dateToElem) {
-            dateToElem.value = dateTo.toISOString().split('T')[0];
-        }
-        
-        // Auto-apply filters if we have PO logs
-        const poLogsCount = document.querySelectorAll('.po-log-item').length;
-        if (poLogsCount > 0) {
-            console.log(`Auto-applying filters to ${poLogsCount} POs`);
-            filterLogs();
-        }
-    }
-</script>
+    </script>
 </body>
 </html>

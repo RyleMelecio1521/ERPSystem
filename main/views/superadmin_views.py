@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.http import JsonResponse
 from main.models import (
     Employee,
     Supplier,
@@ -9,6 +10,8 @@ from main.models import (
     StockOverrideRequest,
     Requisition,
     PurchaseOrder,
+    ReceivingInspection,
+    ReturnSlip,
 )
 
 # DELETE EMPLOYEE FUNCTION
@@ -140,3 +143,100 @@ def delete_supplier(request, supplier_id):
         messages.success(request, f"Supplier '{supplier_name}' deleted successfully!")
     
     return redirect("manage_suppliers")
+
+# API ENDPOINTS FOR RECEIVING AND RETURN SLIP DETAILS
+def receiving_details_api(request, inspection_id):
+    """API endpoint to get detailed receiving inspection information"""
+    try:
+        inspection = ReceivingInspection.objects.select_related(
+            'purchase_order', 'purchase_order__supplier', 'purchase_order__branch', 
+            'inspected_by'
+        ).prefetch_related(
+            'items__po_item__item'
+        ).get(inspection_id=inspection_id)
+        
+        inspection_data = {
+            'inspection_id': inspection.inspection_id,
+            'status': inspection.status,
+            'inspected_date': inspection.inspected_date.isoformat(),
+            'notes': inspection.notes,
+            'purchase_order': {
+                'po_id': inspection.purchase_order.po_id,
+                'supplier': {
+                    'name': inspection.purchase_order.supplier.name,
+                },
+                'branch': {
+                    'name': inspection.purchase_order.branch.name,
+                },
+            },
+            'inspected_by': {
+                'first_name': inspection.inspected_by.first_name,
+                'last_name': inspection.inspected_by.last_name,
+            },
+            'items': [
+                {
+                    'item_name': item.po_item.item.name,
+                    'ordered_quantity': item.ordered_quantity,
+                    'delivered_quantity': item.delivered_quantity,
+                    'accepted_quantity': item.accepted_quantity,
+                    'returned_quantity': item.returned_quantity,
+                    'status': item.status,
+                    'return_reason': item.return_reason,
+                    'notes': item.notes,
+                }
+                for item in inspection.items.all()
+            ]
+        }
+        
+        return JsonResponse(inspection_data)
+        
+    except ReceivingInspection.DoesNotExist:
+        return JsonResponse({'error': 'Receiving inspection not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+def return_slip_details_api(request, return_slip_id):
+    """API endpoint to get detailed return slip information"""
+    try:
+        return_slip = ReturnSlip.objects.select_related(
+            'purchase_order', 'purchase_order__supplier', 'purchase_order__branch',
+            'created_by', 'inspection'
+        ).prefetch_related(
+            'items__inspection_item__po_item__item'
+        ).get(return_slip_id=return_slip_id)
+        
+        return_slip_data = {
+            'return_slip_id': return_slip.return_slip_id,
+            'return_slip_number': return_slip.return_slip_number,
+            'status': return_slip.status,
+            'created_date': return_slip.created_date.isoformat(),
+            'reason': return_slip.reason,
+            'purchase_order': {
+                'po_id': return_slip.purchase_order.po_id,
+                'supplier': {
+                    'name': return_slip.purchase_order.supplier.name,
+                },
+                'branch': {
+                    'name': return_slip.purchase_order.branch.name,
+                },
+            },
+            'created_by': {
+                'first_name': return_slip.created_by.first_name,
+                'last_name': return_slip.created_by.last_name,
+            },
+            'items': [
+                {
+                    'item_name': item.inspection_item.po_item.item.name,
+                    'quantity': item.quantity,
+                    'reason': item.reason,
+                }
+                for item in return_slip.items.all()
+            ]
+        }
+        
+        return JsonResponse(return_slip_data)
+        
+    except ReturnSlip.DoesNotExist:
+        return JsonResponse({'error': 'Return slip not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)

@@ -1,72 +1,14 @@
 from django.shortcuts import render, redirect
+from django.http import HttpResponse, Http404
+from django.shortcuts import get_object_or_404
 from django.http import JsonResponse
-from ..models import Employee, Branch, Requisition, RequisitionItem, Supplier, PurchaseOrder, PurchaseOrderItem, Inventory
+from ..models import Employee, Branch, Requisition, RequisitionItem, Supplier, PurchaseOrder, PurchaseOrderItem, Inventory, POLog, PurchaseOrderPDF
+from .dashboard_views import generate_po_pdf
 from django.contrib import messages
 from django.db import models
 from django.db.models import OuterRef, Subquery, IntegerField, Count
 from django.utils import timezone
 import json
-
-def purchase_order_dashboard(request):
-    employee_id = request.session.get("employee_id")
-    if not employee_id:
-        return redirect('login')
-
-    try:
-        employee = Employee.objects.get(employee_id=employee_id)
-        branch = employee.branch
-
-        # Active orders (Pending and Ordered)
-        active_orders = PurchaseOrder.objects.filter(branch=branch, status__in=['Pending', 'Ordered']).count()
-
-        # Total suppliers
-        total_suppliers = Supplier.objects.filter(is_active=True).count()
-
-        # Orders this month
-        current_month = timezone.now().month
-        current_year = timezone.now().year
-        orders_this_month = PurchaseOrder.objects.filter(
-            branch=branch,
-            created_at__month=current_month,
-            created_at__year=current_year
-        ).count()
-
-        # Recent purchase orders
-        recent_pos = PurchaseOrder.objects.filter(branch=branch).select_related('supplier').order_by('-created_at')[:5]
-
-        # Top suppliers (by number of orders)
-        top_suppliers = Supplier.objects.filter(is_active=True).annotate(
-            order_count=models.Count('purchase_orders', filter=models.Q(purchase_orders__branch=branch), distinct=True)
-        ).filter(order_count__gt=0).order_by('-order_count')[:6]
-
-        # All purchase orders created by this employee
-        purchase_orders = PurchaseOrder.objects.filter(created_by=employee).select_related('supplier').order_by('-created_at')
-
-        # Suppliers (for create PO form)
-        suppliers = Supplier.objects.filter(is_active=True)
-
-        # Approved requisitions for create PO
-        approved_requisitions = Requisition.objects.filter(status='Approved', branch=branch).order_by('-created_at')
-
-        context = {
-            'employee': employee,
-            'branch_name': branch.name,
-            'employee_id': employee_id,
-            'role': employee.role,
-            'active_orders': active_orders,
-            'total_suppliers': total_suppliers,
-            'orders_this_month': orders_this_month,
-            'recent_pos': recent_pos,
-            'top_suppliers': top_suppliers,
-            'purchase_orders': purchase_orders,
-            'suppliers': suppliers,
-            'approved_requisitions': approved_requisitions,
-        }
-
-        return render(request, 'main/PO.html', context)
-
-    except Employee.DoesNotExist:
-        return redirect('login')
 
 
 def get_requisition_items(request):
@@ -285,7 +227,6 @@ def create_po(request):
             )
 
             # Create log entry for PO creation
-            from ..models import POLog
             POLog.objects.create(
                 purchase_order=po,
                 action='Created',
@@ -324,7 +265,7 @@ def create_po(request):
 
             # Add edit notes to PO remarks if any edits were made
             if po_edit_notes:
-                po.po_notes = (po.po_notes + "\n\nEdits made:\n- " + "\n- ".join(po_edit_notes)) if po.po_notes else "Edits made:\n- " + "\n- ".join(po_edit_notes)
+                po.po_notes = (po.po_notes + "<br>\n\nEdits made:\n- " + "\n- ".join(po_edit_notes)) if po.po_notes else "Edits made:\n- " + "\n- ".join(po_edit_notes)
                 po.save()
                 edit_notes.extend(po_edit_notes)
                 
@@ -354,3 +295,55 @@ def create_po(request):
     except Exception as e:
         messages.error(request, f'Error creating purchase orders: {str(e)}')
         return redirect('purchase_order_dashboard')
+    
+def update_supplier_response(request, po_id):
+    if request.method != 'POST':
+        return redirect('purchase_order_dashboard')
+    
+    employee_id = request.session.get('employee_id')
+    if not employee_id:
+        return redirect('login')
+    
+    try:
+        employee = Employee.objects.get(employee_id=employee_id)
+        po = PurchaseOrder.objects.get(po_id=po_id, branch=employee.branch)
+        
+        response = request.POST.get('response')
+        
+        if response in ['accepted', 'rejected']:
+            po.supplier_response = response
+            po.supplier_response_date = timezone.now()
+            
+            # UPDATED: Use more descriptive statuses
+            if response == 'accepted':
+                po.status = 'supplier_confirmed'  # CHANGED FROM 'Ordered'
+                # Create log entry
+                POLog.objects.create(
+                    purchase_order=po,
+                    action='Supplier Confirmed',
+                    action_by=employee,
+                    description=f"Supplier confirmed the purchase order"
+                )
+                messages.success(request, f'PO #{po.po_id} marked as confirmed by supplier.')
+            else:
+                po.status = 'supplier_declined'  # NEW STATUS
+                # Create log entry for rejection
+                POLog.objects.create(
+                    purchase_order=po,
+                    action='Supplier Declined',
+                    action_by=employee,
+                    description=f"Supplier declined the purchase order"
+                )
+                messages.success(request, f'PO #{po.po_id} marked as declined by supplier.')
+            
+            po.save()
+            
+        else:
+            messages.error(request, 'Invalid response type.')
+            
+    except PurchaseOrder.DoesNotExist:
+        messages.error(request, 'Purchase order not found.')
+    except Exception as e:
+        messages.error(request, f'Error updating supplier response: {str(e)}')
+    
+    return redirect('purchase_order_dashboard')

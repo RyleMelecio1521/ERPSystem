@@ -26,7 +26,7 @@ class Employee(models.Model):
         ('SuperAdmin', 'Super Admin'),
         ('Admin', 'Admin'),
         ('Manager', 'Manager'),
-        ('Inventory officer', 'Inventory officer'),
+        ('Inventory_officer', 'Inventory_officer'),
         ('Purchase_officer', 'Purchase_officer'),
         ('Staff', 'Staff'),
     ]
@@ -132,6 +132,13 @@ class Item(models.Model):
     @property
     def item_name(self):
         return self.name
+    
+    def save(self, *args, **kwargs):
+        
+        if not self.item_id:
+            super().save(*args, **kwargs)
+        else:
+            super().save(*args, **kwargs)
 
 
 class Supplier(models.Model):
@@ -251,8 +258,23 @@ class RequisitionItem(models.Model):
 
 
 class PurchaseOrder(models.Model):
+    STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('Approved', 'Approved'),
+        ('sent_to_supplier', 'Sent to Supplier'),
+        ('supplier_confirmed', 'Supplier Confirmed'),
+        ('supplier_declined', 'Supplier Declined'),
+        ('Ordered', 'Ordered'),
+        ('delivered_for_inspection', 'Delivered - For Receiving Inspection'),  # NEW STATUS
+        ('awaiting_receiving_approval', 'Awaiting Receiving Approval'),  # NEW
+        ('partially_received', 'Partially Received'),  # NEW
+        ('fully_received', 'Fully Received'),  # NEW
+        ('Received', 'Received'),
+        ('Cancelled', 'Cancelled'),
+    ]
+    
     po_id = models.AutoField(primary_key=True)
-    status = models.CharField(max_length=50, default='Pending')  # e.g., Pending, Ordered, Received, Cancelled
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='Pending')
     total_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     remarks = models.TextField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -270,8 +292,30 @@ class PurchaseOrder(models.Model):
     created_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='created_pos')
     approved_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='approved_pos')
 
+    supplier_response = models.CharField(
+        max_length=20, 
+        choices=[('pending', 'Pending'), ('accepted', 'Accepted'), ('rejected', 'Rejected')],
+        default='pending'
+    )
+    supplier_response_date = models.DateTimeField(null=True, blank=True)
+    supplier_notes = models.TextField(blank=True, null=True)
+
     def __str__(self):
         return f"PO-{self.po_id} ({self.supplier.name})"
+    
+class DeliveryReceipt(models.Model):
+    delivery_receipt_id = models.AutoField(primary_key=True)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='delivery_receipts')
+    dr_number = models.CharField(max_length=100, unique=True)  # Delivery Receipt Number
+    delivery_date = models.DateField()
+    shipping_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    reference_number = models.CharField(max_length=200, blank=True, null=True)
+    attached_file = models.FileField(upload_to='delivery_receipts/', null=True, blank=True)
+    received_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, related_name='delivery_receipts')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"DR#{self.dr_number} - PO#{self.purchase_order.po_id}"
 
 
 class PurchaseOrderItem(models.Model):
@@ -381,6 +425,122 @@ class ReturnItem(models.Model):
 
     def __str__(self):
         return f"ReturnItem-{self.return_item_id} {self.item.name}"
+    
+class ReceivingInspection(models.Model):
+    STATUS_CHOICES = [
+        ('in_progress', 'In Progress'),
+        ('submitted', 'Submitted - Awaiting Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    inspection_id = models.AutoField(primary_key=True)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='receiving_inspections')
+    inspected_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, related_name='conducted_inspections')
+    inspected_date = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='in_progress')
+    notes = models.TextField(blank=True, null=True)
+    
+    # Return slip details
+    return_slip_generated = models.BooleanField(default=False)
+    return_slip_number = models.CharField(max_length=100, blank=True, null=True)
+    return_notes = models.TextField(blank=True, null=True)
+
+    def __str__(self):
+        return f"Inspection-{self.inspection_id} for PO-{self.purchase_order.po_id}"
+
+class ReceivingInspectionItem(models.Model):
+    STATUS_CHOICES = [
+        ('good', 'Good'),
+        ('returned', 'Returned'),
+        ('partial', 'Partial'),
+        ('over', 'Over'),
+        ('under', 'Under'),
+        ('missing', 'Missing'),
+        ('pending', 'Pending'),
+    ]
+
+    inspection_item_id = models.AutoField(primary_key=True)
+    inspection = models.ForeignKey(ReceivingInspection, on_delete=models.CASCADE, related_name='items')
+    po_item = models.ForeignKey(PurchaseOrderItem, on_delete=models.CASCADE, related_name='inspection_items')
+    
+    # Inspection details
+    ordered_quantity = models.PositiveIntegerField()
+    delivered_quantity = models.PositiveIntegerField()
+    accepted_quantity = models.PositiveIntegerField(default=0)
+    returned_quantity = models.PositiveIntegerField(default=0)
+    
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    return_reason = models.TextField(blank=True, null=True)
+    notes = models.TextField(blank=True, null=True)
+
+    def save(self, *args, **kwargs):
+        # Auto-calculate quantities based on status
+        if self.status == 'good':
+            self.accepted_quantity = self.delivered_quantity
+            self.returned_quantity = 0
+        elif self.status == 'returned':
+            self.accepted_quantity = 0
+            self.returned_quantity = self.delivered_quantity
+        elif self.status == 'partial':
+            # For partial returns, accepted + returned should equal delivered
+            if self.accepted_quantity + self.returned_quantity != self.delivered_quantity:
+                self.accepted_quantity = self.delivered_quantity - self.returned_quantity
+        
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.po_item.item.name} - {self.status}"
+
+class ReturnSlip(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+        ('sent_to_supplier', 'Sent to Supplier'),
+    ]
+
+    return_slip_id = models.AutoField(primary_key=True)
+    return_slip_number = models.CharField(max_length=100, unique=True)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='return_slips')
+    inspection = models.ForeignKey(ReceivingInspection, on_delete=models.CASCADE, related_name='return_slips')
+    created_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, related_name='created_return_slips')
+    created_date = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    reason = models.TextField(blank=True, null=True)
+    approved_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_return_slips')
+    approved_date = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        # Generate unique return slip number if not provided
+        if not self.return_slip_number:
+            from datetime import datetime
+            import random
+            base_number = f"RS-{self.purchase_order.po_id}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            self.return_slip_number = base_number
+            
+            # Check for duplicates and append random number if needed
+            counter = 1
+            while ReturnSlip.objects.filter(return_slip_number=self.return_slip_number).exists():
+                self.return_slip_number = f"{base_number}-{random.randint(1000, 9999)}"
+                counter += 1
+                if counter > 10:  # Safety limit
+                    raise ValueError("Could not generate unique return slip number")
+        
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"ReturnSlip-{self.return_slip_number}"
+
+class ReturnSlipItem(models.Model):
+    return_slip_item_id = models.AutoField(primary_key=True)
+    return_slip = models.ForeignKey(ReturnSlip, on_delete=models.CASCADE, related_name='items')
+    inspection_item = models.ForeignKey(ReceivingInspectionItem, on_delete=models.CASCADE, related_name='return_slip_items')
+    quantity = models.PositiveIntegerField()
+    reason = models.TextField()
+
+    def __str__(self):
+        return f"{self.inspection_item.po_item.item.name} x {self.quantity}"
 
 
 class TempAccess(models.Model):

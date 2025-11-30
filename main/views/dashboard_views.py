@@ -3,9 +3,9 @@ from django.db import IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
 from ..models import (
     Employee, Branch, Activity, Category, Item, Inventory,
-    Requisition, RequisitionItem, Supplier, SupplierItem,
+    Requisition, RequisitionItem, ReturnSlip, Supplier, SupplierItem,
     StockOverrideRequest, PurchaseOrder, PurchaseOrderItem,
-    PurchaseOrderPDF
+    PurchaseOrderPDF, DeliveryReceipt, POLog, ReceivingInspection, ReceivingInspectionItem
 )
 from django.contrib import messages
 from django.db import models
@@ -18,6 +18,11 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponse
+import json
+
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +97,73 @@ def generate_po_pdf(po):
     file_name = f"PO_{po.po_id}.pdf"
     return ContentFile(buffer.read(), name=file_name)
 
+def view_po_pdf(request, po_id):
+    """View to display PO PDF - serves the exact PDF that was sent to supplier"""
+    print(f"DEBUG: view_po_pdf called with po_id: {po_id}")
+    
+    try:
+        po = get_object_or_404(PurchaseOrder, po_id=po_id)
+        
+        # Check employee access
+        employee_id = request.session.get('employee_id')
+        if employee_id:
+            try:
+                employee = Employee.objects.get(employee_id=employee_id)
+                # Check if employee has access to this PO
+                if po.branch != employee.branch:
+                    return HttpResponse("Access denied", status=403)
+            except Employee.DoesNotExist:
+                return HttpResponse("Employee not found", status=403)
+        
+        # Check if PDF exists in PurchaseOrderPDF
+        po_pdf = PurchaseOrderPDF.objects.filter(po=po).first()
+        
+        if po_pdf and po_pdf.pdf_file:
+            try:
+                # Serve the existing PDF file that was sent to supplier
+                pdf_content = po_pdf.pdf_file.read()
+                
+                # Create response with proper headers
+                response = HttpResponse(pdf_content, content_type='application/pdf')
+                response['Content-Disposition'] = f'inline; filename="PO_{po.po_id}.pdf"'
+                
+                # IMPORTANT: Allow iframe embedding
+                # Remove or override the default X-Frame-Options
+                response['X-Frame-Options'] = 'SAMEORIGIN'
+                
+                print("DEBUG: Successfully serving existing PDF with iframe-friendly headers")
+                return response
+                
+            except Exception as e:
+                print(f"DEBUG: Error reading existing PDF: {e}")
+                # If reading fails, generate a new one
+                return generate_fallback_pdf(po)
+        else:
+            # No PDF record exists, generate one on the fly
+            print("DEBUG: No PDF record found, generating new PDF")
+            return generate_fallback_pdf(po)
+            
+    except PurchaseOrder.DoesNotExist:
+        return HttpResponse("Purchase order not found", status=404)
+    except Exception as e:
+        print(f"DEBUG: Error in view_po_pdf: {e}")
+        import traceback
+        print(f"DEBUG: Traceback: {traceback.format_exc()}")
+        return HttpResponse(f"Error generating PDF: {str(e)}", status=500)
+
+def generate_fallback_pdf(po):
+    """Generate PDF on the fly with proper headers"""
+    pdf_content = generate_po_pdf(po)
+    pdf_bytes = pdf_content.read()
+    
+    response = HttpResponse(pdf_bytes, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="PO_{po.po_id}.pdf"'
+    
+    # IMPORTANT: Allow iframe embedding
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    
+    return response
+
 def send_po_email(po):
     # Render email HTML
     html_content = render_to_string('main/po_email.html', {
@@ -122,6 +194,86 @@ def send_po_email(po):
         print(f"[SUCCESS] PO #{po.po_id} sent to {po.supplier.email}")
     except Exception as e:
         print(f"[ERROR] Failed to send PO #{po.po_id} to {po.supplier.email}: {e}")
+
+@csrf_exempt
+def po_details_api(request, po_id):
+    """API endpoint to get detailed PO information"""
+    try:
+        # Get the purchase order with all related data
+        po = PurchaseOrder.objects.select_related(
+            'supplier', 'branch', 'created_by', 'requisition'
+        ).prefetch_related(
+            'items__item',
+            'delivery_receipts__received_by'  # Include received_by relationship
+        ).get(po_id=po_id)
+        
+        # Serialize the PO data
+        po_data = {
+            'po_id': po.po_id,
+            'status': po.status,
+            'total_amount': float(po.total_amount),
+            'remarks': po.remarks,
+            'created_at': po.created_at.isoformat(),
+            'expected_delivery_date': po.expected_delivery_date.isoformat() if po.expected_delivery_date else None,
+            'payment_terms': po.payment_terms,
+            'delivery_address': po.delivery_address,
+            'shipping_method': po.shipping_method,
+            'po_notes': po.po_notes,
+            'supplier': {
+                'name': po.supplier.name,
+                'contact_person': po.supplier.contact_person,
+                'email': po.supplier.email,
+                'phone_number': po.supplier.phone_number,
+                'address': po.supplier.address,
+            },
+            'branch': {
+                'name': po.branch.name,
+                'location': po.branch.location,
+            },
+            'created_by': {
+                'first_name': po.created_by.first_name,
+                'last_name': po.created_by.last_name,
+            },
+            'requisition': {
+                'requisition_id': po.requisition.requisition_id,
+            } if po.requisition else None,
+            'items': [
+                {
+                    'po_item_id': item.po_item_id,
+                    'item': {
+                        'name': item.item.name,
+                        'description': item.item.description,
+                        'unit': item.item.unit,
+                    },
+                    'quantity_ordered': item.quantity_ordered,
+                    'unit_cost': float(item.unit_cost),
+                    'total_cost': float(item.total_cost),
+                }
+                for item in po.items.all()
+            ],
+            'delivery_receipts': [
+                {
+                    'dr_number': dr.dr_number,
+                    'delivery_date': dr.delivery_date.isoformat() if dr.delivery_date else None,
+                    'shipping_cost': float(dr.shipping_cost) if dr.shipping_cost else None,
+                    'reference_number': dr.reference_number,
+                    'attached_file': dr.attached_file.url if dr.attached_file else None,
+                    'received_by': {
+                        'first_name': dr.received_by.first_name,
+                        'last_name': dr.received_by.last_name,
+                    } if dr.received_by else None,
+                    'created_at': dr.created_at.isoformat() if dr.created_at else None,
+                }
+                for dr in po.delivery_receipts.all()
+            ]
+        }
+        
+        return JsonResponse(po_data)
+        
+    except PurchaseOrder.DoesNotExist:
+        return JsonResponse({'error': 'Purchase order not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
 
 def get_employee_from_session(request):
     """
@@ -157,14 +309,30 @@ def build_pending_approvals():
         .prefetch_related("items__item")
     )
 
+    # ENHANCED: Include more related data for purchase orders
     pending_purchase_orders = PurchaseOrder.objects.filter(status='Pending') \
-        .select_related('supplier', 'branch', 'created_by')
+        .select_related('supplier', 'branch', 'created_by') \
+        .prefetch_related('items__item', 'requisition')  # Added requisition and items
+    
+    # NEW: Receiving approvals (awaiting_receiving_approval status)
+    pending_receiving_approvals = ReceivingInspection.objects.filter(
+        status='submitted'
+    ).select_related('purchase_order', 'purchase_order__supplier', 'purchase_order__branch', 'inspected_by') \
+     .prefetch_related('items', 'items__po_item', 'items__po_item__item')
+    
+    # NEW: Return slip approvals
+    pending_return_slip_approvals = ReturnSlip.objects.filter(
+        status='pending'
+    ).select_related('purchase_order', 'purchase_order__supplier', 'purchase_order__branch', 'created_by') \
+     .prefetch_related('items', 'items__inspection_item', 'items__inspection_item__po_item__item')
 
     return {
         "items": pending_items,
         "overrides": pending_overrides,
         "requisition": pending_requisition,
         "purchase_orders": pending_purchase_orders,
+        "receiving_approvals": pending_receiving_approvals,  # NEW
+        "return_slip_approvals": pending_return_slip_approvals,  # NEW
     }
 
 def superadmin_dashboard(request):
@@ -201,13 +369,14 @@ def superadmin_dashboard(request):
             return redirect("superadmin_dashboard")
 
         # -------------------
-        # PURCHASE ORDER APPROVAL (with PDF)
+        # PURCHASE ORDER APPROVAL (with PDF) - UPDATED
         # -------------------
         po_id = request.POST.get("po_id")
         if po_id:
             po = get_object_or_404(PurchaseOrder, pk=po_id)
             if action == "approve":
-                po.status = "Approved"
+                # CHANGE: Set status to 'sent_to_supplier' instead of 'Approved'
+                po.status = "sent_to_supplier"  # This is the key change
                 po.approved_by = employee
                 po.approved_at = timezone.now()
                 po.save()
@@ -219,7 +388,7 @@ def superadmin_dashboard(request):
 
                 print(f"PDF saved for PO #{po.po_id}, file name: {po_pdf.pdf_file.name}")
                 print("Saved PDF path:", po_pdf.pdf_file.path)
-                messages.success(request, f"Purchase Order #{po.po_id} approved and PDF generated!")
+                messages.success(request, f"Purchase Order #{po.po_id} approved and sent to supplier!")
             elif action == "reject":
                 po.status = "Rejected"
                 po.approved_by = employee
@@ -257,6 +426,117 @@ def superadmin_dashboard(request):
                 override.status = "Rejected"
             override.save()
             messages.success(request, f"Stock override for '{override.inventory.item.name}' has been {action}d.")
+            return redirect("superadmin_dashboard")
+
+        # -------------------
+        # RECEIVING APPROVAL
+        # -------------------
+        inspection_id = request.POST.get("inspection_id")
+        if inspection_id and action in ["approve_receiving", "reject_receiving"]:
+            inspection = get_object_or_404(ReceivingInspection, inspection_id=inspection_id)
+            
+            if action == "approve_receiving":
+                # Update inventory and PO status
+                inspection.status = 'approved'
+                inspection.save()
+                
+                # Update inventory for each accepted item
+                for inspection_item in inspection.items.all():
+                    if inspection_item.accepted_quantity > 0:
+                        # Get or create inventory record
+                        inventory, created = Inventory.objects.get_or_create(
+                            item=inspection_item.po_item.item,
+                            branch=inspection.purchase_order.branch,
+                            defaults={
+                                'quantity': inspection_item.accepted_quantity,
+                                'stock_on_hand': inspection_item.accepted_quantity
+                            }
+                        )
+                        if not created:
+                            # Update existing inventory
+                            inventory.quantity += inspection_item.accepted_quantity
+                            inventory.stock_on_hand += inspection_item.accepted_quantity
+                            inventory.save()
+                
+                # Update PO status based on receipt
+                po = inspection.purchase_order
+                total_accepted = sum(item.accepted_quantity for item in inspection.items.all())
+                total_ordered = sum(item.ordered_quantity for item in inspection.items.all())
+                
+                if total_accepted == total_ordered:
+                    po.status = 'fully_received'
+                    # Update requisition status if exists
+                    if po.requisition:
+                        po.requisition.status = 'Fulfilled'
+                        po.requisition.save()
+                elif total_accepted > 0:
+                    po.status = 'partially_received'
+                else:
+                    po.status = 'awaiting_receiving_approval'
+                
+                po.save()
+                
+                messages.success(request, f"Receiving inspection approved! Inventory updated.")
+                
+            elif action == "reject_receiving":
+                inspection.status = 'rejected'
+                inspection.save()
+                messages.success(request, f"Receiving inspection rejected.")
+            
+            return redirect("superadmin_dashboard")
+
+        # -------------------
+        # RETURN SLIP APPROVAL - UPDATED WITH INVENTORY ADJUSTMENT
+        # -------------------
+        return_slip_id = request.POST.get("return_slip_id")
+        if return_slip_id and action in ["approve_return_slip", "reject_return_slip"]:
+            return_slip = get_object_or_404(ReturnSlip, return_slip_id=return_slip_id)
+            
+            if action == "approve_return_slip":
+                return_slip.status = 'approved'
+                return_slip.approved_by = employee
+                return_slip.approved_date = timezone.now()
+                return_slip.save()
+                
+                # Update inventory for returned items (deduct from stock)
+                for return_item in return_slip.items.all():
+                    try:
+                        inventory = Inventory.objects.get(
+                            item=return_item.inspection_item.po_item.item,
+                            branch=return_slip.purchase_order.branch
+                        )
+                        # Deduct returned quantity from inventory
+                        if inventory.stock_on_hand >= return_item.quantity:
+                            inventory.stock_on_hand -= return_item.quantity
+                            inventory.quantity -= return_item.quantity
+                            inventory.save()
+                            
+                            # Log inventory adjustment
+                            Activity.objects.create(
+                                actor_employee=employee,
+                                verb="Adjusted",
+                                description=f"Reduced inventory for {return_item.inspection_item.po_item.item.name} by {return_item.quantity} due to return slip approval"
+                            )
+                    except Inventory.DoesNotExist:
+                        logger.warning(f"Inventory not found for item {return_item.inspection_item.po_item.item.name}")
+                
+                # Send email to supplier (you'll need to implement this)
+                # send_return_slip_email(return_slip)
+                
+                messages.success(request, f"Return slip {return_slip.return_slip_number} approved! Inventory adjusted for returned items.")
+                
+            elif action == "reject_return_slip":
+                return_slip.status = 'rejected'
+                return_slip.approved_by = employee
+                return_slip.approved_date = timezone.now()
+                return_slip.save()
+                
+                # Update receiving inspection status back to submitted
+                return_slip.inspection.status = 'submitted'
+                return_slip.inspection.save()
+                
+                messages.success(request, f"Return slip {return_slip.return_slip_number} rejected.")
+            
             return redirect("superadmin_dashboard")
 
         # -------------------
@@ -526,20 +806,50 @@ def inventory_dashboard(request):
     categories = Category.objects.all()
     suppliers = Supplier.objects.filter(is_active=True)
 
-    # ------------------------------------------------
-    # ALWAYS DEFINE THESE FIRST (FIX)
-    # ------------------------------------------------
+    # Stats - UPDATED to include incoming deliveries AND receiving inspection counts
     total_items = Item.objects.filter(status="Approved").count()
 
     low_stock = Inventory.objects.filter(
         stock_on_hand__lte=10,
         item__status="Approved"
     ).count()
+    
+    # NEW: Count POs waiting for delivery (supplier_confirmed status)
+    pending_deliveries = PurchaseOrder.objects.filter(
+        branch=branch,
+        status='supplier_confirmed'
+    ).count()
 
-    pending_deliveries = 0
-    # ------------------------------------------------
+    # NEW: Get data for incoming deliveries section
+    incoming_pos = PurchaseOrder.objects.filter(
+        branch=branch,
+        status='supplier_confirmed'
+    ).select_related('supplier', 'created_by').order_by('-approved_at')
+    
+    delivered_pos = PurchaseOrder.objects.filter(
+        branch=branch,
+        status='delivered_for_inspection'
+    ).select_related('supplier').prefetch_related('delivery_receipts').order_by('-delivery_receipts__delivery_date')[:10]
 
-    # Handle POST
+    # NEW: Get data for receiving inspection section
+    receiving_inspection_pos = PurchaseOrder.objects.filter(
+        branch=branch,
+        status='delivered_for_inspection'
+    ).select_related('supplier').prefetch_related(
+        'delivery_receipts',
+        'items__item'
+    ).order_by('-delivery_receipts__delivery_date')
+    
+    # NEW: Get POs awaiting receiving approval
+    awaiting_approval_pos = PurchaseOrder.objects.filter(
+        branch=branch,
+        status='awaiting_receiving_approval'
+    ).select_related('supplier').prefetch_related(
+        'receiving_inspections',
+        'receiving_inspections__inspected_by'
+    ).order_by('-receiving_inspections__inspected_date')
+
+    # Handle POST for new item creation
     if request.method == "POST":
         item_name = request.POST.get("item_name")
         quantity_on_hand = request.POST.get("quantity")
@@ -586,9 +896,14 @@ def inventory_dashboard(request):
             messages.error(request, f"Error: {str(e)}")
 
     # GET INVENTORY DATA
-    inventories = Inventory.objects.filter(
-        item__status="Approved"
-    ).select_related("item", "branch")
+    inventories = (
+        Inventory.objects.filter(
+            branch=branch,
+            item__status="Approved"
+        )
+        .select_related("item", "branch")
+        .order_by("item__name")
+    )
 
     search_name = request.GET.get("search_name")
     search_unit = request.GET.get("search_unit")
@@ -613,7 +928,86 @@ def inventory_dashboard(request):
         "total_items": total_items,
         "low_stock": low_stock,
         "pending_deliveries": pending_deliveries,
+        
+        # Incoming deliveries data
+        "incoming_pos": incoming_pos,
+        "delivered_pos": delivered_pos,
+        
+        # NEW: Receiving inspection data
+        "receiving_inspection_pos": receiving_inspection_pos,
+        "awaiting_approval_pos": awaiting_approval_pos,
+        "today": timezone.now(),
     })
+
+def mark_as_delivered(request, po_id):
+    if request.method != 'POST':
+        return redirect('inventory_dashboard')
+    
+    employee_id = request.session.get("employee_id")
+    if not employee_id:
+        return redirect('login')
+    
+    try:
+        employee = Employee.objects.get(employee_id=employee_id)
+        po = get_object_or_404(PurchaseOrder, po_id=po_id, branch=employee.branch)
+        
+        # Get form data
+        dr_number = request.POST.get('dr_number')
+        delivery_date = request.POST.get('delivery_date')
+        shipping_cost = request.POST.get('shipping_cost')
+        reference_number = request.POST.get('reference_number')
+        
+        # Validate required fields
+        if not dr_number or not delivery_date:
+            messages.error(request, 'Delivery Receipt Number and Delivery Date are required.')
+            return redirect('inventory_dashboard')
+        
+        # Check if DR number already exists
+        if DeliveryReceipt.objects.filter(dr_number=dr_number).exists():
+            messages.error(request, f'Delivery Receipt #{dr_number} already exists.')
+            return redirect('inventory_dashboard')
+        
+        # Create delivery receipt
+        delivery_receipt = DeliveryReceipt.objects.create(
+            purchase_order=po,
+            dr_number=dr_number,
+            delivery_date=delivery_date,
+            shipping_cost=shipping_cost if shipping_cost else None,
+            reference_number=reference_number if reference_number else None,
+            received_by=employee
+        )
+        
+        # Handle file upload if provided
+        if 'attached_file' in request.FILES:
+            delivery_receipt.attached_file = request.FILES['attached_file']
+            delivery_receipt.save()
+        
+        # Update PO status
+        po.status = 'delivered_for_inspection'
+        po.save()
+        
+        # Create log entry
+        POLog.objects.create(
+            purchase_order=po,
+            action='Delivered',
+            action_by=employee,
+            description=f"Marked as delivered with DR#{dr_number}",
+            changes={
+                'dr_number': dr_number,
+                'delivery_date': delivery_date,
+                'shipping_cost': shipping_cost
+            }
+        )
+        
+        messages.success(request, f'PO #{po.po_id} marked as delivered successfully!')
+        
+    except PurchaseOrder.DoesNotExist:
+        messages.error(request, 'Purchase order not found.')
+    except Exception as e:
+        logger.error(f"Error marking PO as delivered: {str(e)}")
+        messages.error(request, f'Error marking as delivered: {str(e)}')
+    
+    return redirect('inventory_dashboard')
 
 def purchase_order_dashboard(request):
     employee_id = request.session.get("employee_id")
@@ -624,8 +1018,11 @@ def purchase_order_dashboard(request):
         employee = Employee.objects.get(employee_id=employee_id)
         branch = employee.branch
 
-        # Active orders (Pending and Ordered)
-        active_orders = PurchaseOrder.objects.filter(branch=branch, status__in=['Pending', 'Ordered']).count()
+        # UPDATED: Active orders now include supplier_confirmed status
+        active_orders = PurchaseOrder.objects.filter(
+            branch=branch, 
+            status__in=['Pending', 'Ordered', 'supplier_confirmed']  # ADDED supplier_confirmed
+        ).count()
 
         # Total suppliers
         total_suppliers = Supplier.objects.filter(is_active=True).count()
@@ -650,27 +1047,43 @@ def purchase_order_dashboard(request):
         # All purchase orders created by this employee - for Purchase Orders section
         purchase_orders = PurchaseOrder.objects.filter(created_by=employee).select_related('supplier').order_by('-created_at')
 
-        # ALL purchase orders for this branch - for PO Logs section
-        # Get PO logs with related data
-        from ..models import POLog
-        po_logs = POLog.objects.filter(
-            purchase_order__branch=branch
-        ).select_related(
-            'purchase_order', 
-            'purchase_order__supplier', 
-            'action_by'
-        ).order_by('-created_at')
+        # ENHANCED: Get ALL POs for the branch with related data AND include log data
+        po_logs = PurchaseOrder.objects.filter(branch=branch)\
+            .select_related('supplier', 'created_by', 'approved_by')\
+            .prefetch_related('logs', 'logs__action_by')\
+            .order_by('-created_at')
 
         # Debug print to console
         print(f"DEBUG - PO Logs count: {po_logs.count()}")
         print(f"DEBUG - Purchase Orders count: {purchase_orders.count()}")
         print(f"DEBUG - Branch: {branch.name}")
+        
+        # Print log details for debugging
+        for po in po_logs:
+            print(f"PO #{po.po_id} - Status: {po.status} - Logs: {po.logs.count()}")
+            for log in po.logs.all():
+                print(f"  - Log: {log.action} by {log.action_by} at {log.created_at}")
 
         # Suppliers (for create PO form)
         suppliers = Supplier.objects.filter(is_active=True)
 
         # Approved requisitions for create PO
         approved_requisitions = Requisition.objects.filter(status='Approved', branch=branch).order_by('-created_at')
+
+        # UPDATED: Supplier Responses Data - now includes all supplier response statuses
+        sent_to_supplier_pos = PurchaseOrder.objects.filter(
+            branch=branch, 
+            status__in=['sent_to_supplier', 'supplier_confirmed', 'supplier_declined']  # UPDATED
+        ).select_related('supplier').order_by('-approved_at')
+        
+        # UPDATED: Response statistics using new statuses
+        sent_to_supplier_count = sent_to_supplier_pos.filter(status='sent_to_supplier').count()
+        accepted_count = sent_to_supplier_pos.filter(status='supplier_confirmed').count()  # UPDATED
+        rejected_count = sent_to_supplier_pos.filter(status='supplier_declined').count()   # UPDATED
+        pending_response_count = sent_to_supplier_pos.filter(
+            status='sent_to_supplier', 
+            supplier_response='pending'
+        ).count()
 
         context = {
             'employee': employee,
@@ -685,7 +1098,14 @@ def purchase_order_dashboard(request):
             'purchase_orders': purchase_orders,
             'suppliers': suppliers,
             'approved_requisitions': approved_requisitions,
-            'po_logs': po_logs,  # This is for the PO Logs section
+            'po_logs': po_logs,  # This now includes log data
+            
+            # UPDATED: Supplier Responses data with new statuses
+            'sent_to_supplier_pos': sent_to_supplier_pos,
+            'sent_to_supplier_count': sent_to_supplier_count,
+            'accepted_count': accepted_count,
+            'rejected_count': rejected_count,
+            'pending_response_count': pending_response_count,
         }
 
         return render(request, 'main/PO.html', context)

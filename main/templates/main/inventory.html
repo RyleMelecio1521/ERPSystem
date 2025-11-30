@@ -48,13 +48,15 @@
 
     <!-- Main layout - EXACT COPY OF SUPERADMIN STRUCTURE -->
     <div class="main-container">
-        <!-- Sidebar - EXACT COPY OF SUPERADMIN SIDEBAR -->
+        <!-- Sidebar - UPDATED WITH INCOMING DELIVERIES -->
         <nav class="sidebar">
             <ul>
                 <li><h2 class="muted">Inventory Officer</h2></li>
                 <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-boxes" style="width:18px;"></i> Dashboard</a></li>
                 <li><a href="#" data-page="stock"><i class="fas fa-warehouse" style="width:18px;"></i> Stock Management</a></li>
                 <li><a href="#" data-page="add-item"><i class="fas fa-plus-square" style="width:18px;"></i> Add New Item</a></li>
+                <li><a href="#" data-page="incoming-deliveries"><i class="fas fa-truck-loading" style="width:18px;"></i> Incoming Deliveries</a></li>
+                <li><a href="#" data-page="receiving-inspection"><i class="fas fa-clipboard-check" style="width:18px;"></i> Receiving Inspection</a></li>
                 <li><a href="#" data-page="reports"><i class="fas fa-chart-line" style="width:18px;"></i> Reports</a></li>
             </ul>
         </nav>
@@ -94,6 +96,7 @@
                     <h5>Quick Actions</h5>
                     <a href="#" class="btn btn-primary" data-page="stock">Manage Stock</a>
                     <a href="#" class="btn btn-secondary" data-page="add-item">Add New Item</a>
+                    <a href="#" class="btn btn-info" data-page="incoming-deliveries">Check Incoming Deliveries</a>
                 </div>
 
                 <div class="dashboard-panels">
@@ -298,6 +301,279 @@
                 </div>
             </section>
 
+            <!-- NEW: Incoming Deliveries Section -->
+            <section id="incoming-deliveries" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-truck-loading"></i> Incoming Deliveries</h1>
+                    <p class="lead">Manage and track incoming purchase order deliveries</p>
+                </div>
+
+                <!-- Statistics Cards -->
+                <div class="dashboard-stats">
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-clipboard-check" style="color: #27ae60;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Confirmed by Suppliers</div>
+                            <div class="stat-value">{{ incoming_pos.count|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-truck" style="color: #3498db;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Awaiting Delivery</div>
+                            <div class="stat-value">{{ incoming_pos.count|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Incoming POs Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Purchase Orders Awaiting Delivery</h5>
+                        <p class="muted">These POs have been confirmed by suppliers and are ready for delivery</p>
+                    </div>
+                    <div class="card-body">
+                        {% if incoming_pos %}
+                            <div class="table-responsive">
+                                <table class="inventory-table">
+                                    <thead>
+                                        <tr>
+                                            <th>PO ID</th>
+                                            <th>Supplier</th>
+                                            <th>Total Amount</th>
+                                            <th>Expected Delivery</th>
+                                            <th>Confirmed Date</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for po in incoming_pos %}
+                                        <tr>
+                                            <td style="font-weight: 600;">PO #{{ po.po_id }}</td>
+                                            <td>{{ po.supplier.name }}</td>
+                                            <td>${{ po.total_amount|default:"0.00" }}</td>
+                                            <td>{{ po.expected_delivery_date|date:"Y-m-d"|default:"Not set" }}</td>
+                                            <td>{{ po.supplier_response_date|date:"Y-m-d"|default:"N/A" }}</td>
+                                            <td>
+                                                <button type="button" class="btn btn-primary btn-sm" 
+                                                        onclick="openDeliveryModal('{{ po.po_id }}', '{{ po.supplier.name }}')">
+                                                    <i class="fas fa-truck"></i> Mark as Delivered
+                                                </button>
+                                                <a href="{% url 'view_po_pdf' po.po_id %}" target="_blank" class="btn btn-info btn-sm">
+                                                    <i class="fas fa-file-pdf"></i> View PO
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="empty-state">
+                                <i class="fas fa-truck fa-3x" style="color: #bdc3c7; margin-bottom: 20px;"></i>
+                                <h3>No Incoming Deliveries</h3>
+                                <p>There are no purchase orders awaiting delivery at the moment.</p>
+                                <p class="muted">Purchase orders will appear here after they are confirmed by suppliers.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recently Delivered POs -->
+                {% if delivered_pos %}
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Recently Delivered - For Inspection</h5>
+                        <p class="muted">Purchase orders that have been marked as delivered and are awaiting receiving inspection</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="inventory-table">
+                                <thead>
+                                    <tr>
+                                        <th>PO ID</th>
+                                        <th>Supplier</th>
+                                        <th>DR Number</th>
+                                        <th>Delivery Date</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for po in delivered_pos %}
+                                    <tr>
+                                        <td style="font-weight: 600;">PO #{{ po.po_id }}</td>
+                                        <td>{{ po.supplier.name }}</td>
+                                        <td>
+                                            {% if po.delivery_receipts.first %}
+                                                {{ po.delivery_receipts.first.dr_number }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {% if po.delivery_receipts.first %}
+                                                {{ po.delivery_receipts.first.delivery_date|date:"Y-m-d" }}
+                                            {% else %}
+                                                N/A
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="status delivered_for_inspection">For Inspection</span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'view_po_pdf' po.po_id %}" target="_blank" class="btn btn-info btn-sm">
+                                                <i class="fas fa-file-pdf"></i> View PO
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- Receiving Inspection Section -->
+            <section id="receiving-inspection" class="page">
+                <div class="page-header">
+                    <h1><i class="fas fa-clipboard-check"></i> Receiving Inspection</h1>
+                    <p class="lead">Inspect delivered items and generate receiving reports</p>
+                </div>
+
+                <!-- Statistics Cards -->
+                <div class="dashboard-stats">
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-clipboard-list" style="color: #e67e22;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">For Inspection</div>
+                            <div class="stat-value">{{ receiving_inspection_pos.count|default:0 }}</div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="stat-icon"><i class="fas fa-clock" style="color: #f39c12;"></i></div>
+                        <div class="stat-content">
+                            <div class="stat-label">Awaiting Approval</div>
+                            <div class="stat-value">{{ awaiting_approval_pos.count|default:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- POs For Receiving Inspection -->
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Purchase Orders For Receiving Inspection</h5>
+                        <p class="muted">These POs have been delivered and are ready for inspection</p>
+                    </div>
+                    <div class="card-body">
+                        {% if receiving_inspection_pos %}
+                            <div class="table-responsive">
+                                <table class="inventory-table">
+                                    <thead>
+                                        <tr>
+                                            <th>PO ID</th>
+                                            <th>Supplier</th>
+                                            <th>DR Number</th>
+                                            <th>Delivery Date</th>
+                                            <th>Total Items</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for po in receiving_inspection_pos %}
+                                        <tr>
+                                            <td style="font-weight: 600;">PO #{{ po.po_id }}</td>
+                                            <td>{{ po.supplier.name }}</td>
+                                            <td>
+                                                {% if po.delivery_receipts.first %}
+                                                    {{ po.delivery_receipts.first.dr_number }}
+                                                {% else %}
+                                                    N/A
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if po.delivery_receipts.first %}
+                                                    {{ po.delivery_receipts.first.delivery_date|date:"Y-m-d" }}
+                                                {% else %}
+                                                    N/A
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ po.items.count }}</td>
+                                            <td>
+                                                <button type="button" class="btn btn-primary btn-sm" 
+                                                        onclick="openReceivingForm('{{ po.po_id }}')">
+                                                    <i class="fas fa-clipboard-check"></i> Inspect Items
+                                                </button>
+                                                
+                                                
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="empty-state">
+                                <i class="fas fa-clipboard-check fa-3x" style="color: #bdc3c7; margin-bottom: 20px;"></i>
+                                <h3>No POs For Inspection</h3>
+                                <p>There are no purchase orders awaiting receiving inspection at the moment.</p>
+                                <p class="muted">Purchase orders will appear here after they are marked as delivered.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recently Submitted Inspections -->
+                {% if awaiting_approval_pos %}
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Recently Submitted - Awaiting Approval</h5>
+                        <p class="muted">Receiving reports that have been submitted and are awaiting final approval</p>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="inventory-table">
+                                <thead>
+                                    <tr>
+                                        <th>PO ID</th>
+                                        <th>Supplier</th>
+                                        <th>Inspected By</th>
+                                        <th>Inspection Date</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for po in awaiting_approval_pos %}
+                                    <tr>
+                                        <td style="font-weight: 600;">PO #{{ po.po_id }}</td>
+                                        <td>{{ po.supplier.name }}</td>
+                                        <td>{{ po.receiving_inspections.first.inspected_by.get_full_name }}</td>
+                                        <td>{{ po.receiving_inspections.first.inspected_date|date:"Y-m-d H:i" }}</td>
+                                        <td>
+                                            <span class="status awaiting_receiving_approval">Awaiting Approval</span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'view_po_pdf' po.po_id %}" target="_blank" class="btn btn-info btn-sm">
+                                                <i class="fas fa-file-pdf"></i> View PO
+                                            </a>
+                                            <button type="button" class="btn btn-secondary btn-sm" 
+                                                    onclick="viewReceivingReport('{{ po.po_id }}')">
+                                                <i class="fas fa-eye"></i> View Report
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
+
             <!-- Reports -->
             <section id="reports" class="page">
                 <h1>Reports</h1>
@@ -346,12 +622,210 @@
         </div>
     </div>
 
+    <!-- NEW: Delivery Modal -->
+    <div id="deliveryModal" class="inventory-modal">
+        <div class="inventory-modal-content" style="max-width: 600px;">
+            <div class="inventory-modal-header">
+                <h2>[DR] Delivery Receipt Form</h2>
+                <span class="inventory-close" onclick="closeDeliveryModal()">&times;</span>
+            </div>
+            <div class="inventory-modal-body">
+                <div class="inventory-modal-info">
+                    <p><strong>PO #:</strong> <span id="modalPONumber"></span></p>
+                    <p><strong>Supplier:</strong> <span id="modalSupplierName"></span></p>
+                </div>
+
+                <form method="POST" action="{% url 'mark_as_delivered' 0 %}" id="deliveryForm" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="po_id" id="modalPOId">
+                    
+                    <div class="form-grid two-cols">
+                        <div class="form-group">
+                            <label>Delivery Receipt Number (DR#) <span class="required">*</span></label>
+                            <input type="text" name="dr_number" id="drNumber" required 
+                                   placeholder="e.g., DR-2024-001">
+                        </div>
+                        <div class="form-group">
+                            <label>Delivery Date <span class="required">*</span></label>
+                            <input type="date" name="delivery_date" id="deliveryDate" required 
+                                   value="{{ today|date:'Y-m-d' }}">
+                        </div>
+                    </div>
+
+                    <div class="form-grid two-cols">
+                        <div class="form-group">
+                            <label>Total Shipping Cost</label>
+                            <input type="number" name="shipping_cost" id="shippingCost" 
+                                   step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <label>Reference Number</label>
+                            <input type="text" name="reference_number" id="referenceNumber" 
+                                   placeholder="Optional reference number">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Attached File (DR Receipt)</label>
+                        <input type="file" name="attached_file" id="attachedFile" 
+                               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                        <small>Supported formats: PDF, JPG, PNG, DOC</small>
+                    </div>
+
+                    <div class="inventory-modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeDeliveryModal()">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Mark as Delivered</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receiving Form Modal -->
+    <div id="receivingModal" class="inventory-modal">
+        <div class="inventory-modal-content" style="max-width: 1200px;">
+            <div class="inventory-modal-header">
+                <h2>[RI] Receiving Inspection Form</h2>
+                <span class="inventory-close" onclick="closeReceivingForm()">&times;</span>
+            </div>
+            <div class="inventory-modal-body">
+                <div class="inventory-modal-info">
+                    <div style="display: flex; justify-content: space-between; align-items: start;">
+                        <div>
+                            <p><strong>PO #:</strong> <span id="receivingPONumber"></span></p>
+                            <p><strong>Supplier:</strong> <span id="receivingSupplierName"></span></p>
+                            <p><strong>Delivery Date:</strong> <span id="receivingDeliveryDate"></span></p>
+                            <p><strong>DR Number:</strong> <span id="receivingDRNumber"></span></p>
+                        </div>
+                        <div>
+                            <button type="button" class="btn btn-info btn-sm" id="viewDRButton" style="display: none;">
+                                <i class="fas fa-receipt"></i> View Delivery Receipt
+                            </button>
+                            <a href="#" class="btn btn-secondary btn-sm" id="viewPOButton" target="_blank">
+                                <i class="fas fa-file-pdf"></i> View Purchase Order
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST" action="{% url 'submit_receiving_report' 0 %}" id="receivingForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="po_id" id="receivingPOId">
+                    
+                    <!-- Inspection Notes -->
+                    <div class="form-group">
+                        <label>Inspection Notes</label>
+                        <textarea name="inspection_notes" id="inspectionNotes" 
+                                placeholder="Any additional notes about this delivery inspection..."
+                                rows="3"></textarea>
+                    </div>
+
+                    <!-- Items List -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h5>Items Inspection</h5>
+                            <p class="muted">
+                                <i class="fas fa-info-circle"></i> 
+                                Compare delivered quantities with DR and input actual received quantities. 
+                                Use "Return Qty" column to specify how many items you want to return.
+                            </p>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="inventory-table" id="receivingItemsTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Item Name</th>
+                                            <th>Ordered Qty</th>
+                                            <th>Delivered Qty</th>
+                                            <th>Return Qty</th>
+                                            <th>Accepted Qty</th>
+                                            <th>Unit Price</th>
+                                            <th>Variance</th>
+                                            <th>Return Reason</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="receivingItemsBody">
+                                        <!-- Items will be populated by JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Return Slip Section -->
+                    <div class="card" id="returnSlipSection" style="display: none;">
+                        <div class="card-header">
+                            <h5><i class="fas fa-undo"></i> Return Slip Summary</h5>
+                            <p class="muted">Items marked for return to supplier</p>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label>Return Slip Reason (Optional)</label>
+                                <textarea name="return_slip_reason" id="returnSlipReason" 
+                                        placeholder="Overall reason for returns, if any..."
+                                        rows="2"></textarea>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="inventory-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Item Name</th>
+                                            <th>Ordered Qty</th>
+                                            <th>Delivered Qty</th>
+                                            <th>Return Qty</th>
+                                            <th>Accepted Qty</th>
+                                            <th>Return Reason</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="returnItemsBody">
+                                        <!-- Return items will be populated by JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="inventory-modal-actions">
+                        <button type="button" class="btn btn-secondary" onclick="closeReceivingForm()">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="submitReceivingBtn">
+                            <i class="fas fa-paper-plane"></i> Submit Receiving Report
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- DR Viewer Modal -->
+        <div id="drViewerModal" class="inventory-modal">
+        <div class="inventory-modal-content" style="max-width: 1100px; height: 90vh;">
+            <div class="inventory-modal-header">
+                <h2>Delivery Receipt Viewer</h2>
+                <span class="inventory-close" onclick="closeDRViewer()">&times;</span>
+            </div>
+            <div class="inventory-modal-body" style="display: flex; flex-direction: column; height: calc(100% - 120px);">
+                <div id="drViewerContent" style="flex: 1; overflow-y: auto;">
+                    <!-- DR content will be loaded here -->
+                </div>
+                <div class="inventory-modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeDRViewer()">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- include common UI script used by other dashboards -->
     <script src="{% static 'main/superadmin.js' %}"></script>
     <script src="{% static 'main/inventory.js' %}"></script>
 
     <!-- page switching (same pattern as other dashboards) -->
     <script>
+
+        
+
       document.querySelectorAll('[data-page]').forEach(function(el){
         el.addEventListener('click', function(e){
           e.preventDefault();
@@ -393,6 +867,46 @@
         } catch (err) {
           console.warn('Failed to activate section from URL', err);
         }
+      });
+
+      // NEW: Delivery Modal Functions
+      function openDeliveryModal(poId, supplierName) {
+        document.getElementById('modalPOId').value = poId;
+        document.getElementById('modalPONumber').textContent = poId;
+        document.getElementById('modalSupplierName').textContent = supplierName;
+        
+        // Set form action with the correct PO ID
+        const form = document.getElementById('deliveryForm');
+        form.action = `/dashboard/inventory/mark-delivered/${poId}/`;
+        
+        // Set today's date as default
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('deliveryDate').value = today;
+        
+        document.getElementById('deliveryModal').style.display = 'block';
+    }
+
+      function closeDeliveryModal() {
+          document.getElementById('deliveryModal').style.display = 'none';
+          // Reset form
+          document.getElementById('deliveryForm').reset();
+      }
+
+      // Close modal when clicking outside
+      window.addEventListener('click', (e) => {
+          const modal = document.getElementById('deliveryModal');
+          if (e.target === modal) {
+              closeDeliveryModal();
+          }
+      });
+
+      // Set minimum date to today
+      document.addEventListener('DOMContentLoaded', function() {
+          const today = new Date().toISOString().split('T')[0];
+          const dateField = document.getElementById('deliveryDate');
+          if (dateField && !dateField.value) {
+              dateField.value = today;
+          }
       });
     </script>
 </body>

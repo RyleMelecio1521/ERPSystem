@@ -138,8 +138,6 @@
   <h1 style="color: #2c3e50;">User Management</h1>
   <p style="color: #555;">Manage your employees, assign branches, and control access levels.</p>
 
-  
-
   <!-- Employee List -->
   <div style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,0.1);">
     <h2 style="margin-bottom: 15px; color: #34495e;">Existing Employees</h2>
@@ -390,14 +388,16 @@
     <button class="filter-tab" data-filter="requisitions">Requisitions ({{ pending_approvals.requisition.count }})</button>
     <button class="filter-tab" data-filter="overrides">Stock Overrides ({{ pending_approvals.overrides.count }})</button>
     <button class="filter-tab" data-filter="purchase_orders">Purchase Orders ({{ pending_approvals.purchase_orders.count }})</button>
+    <button class="filter-tab" data-filter="receiving_approvals">Receiving ({{ pending_approvals.receiving_approvals.count }})</button>
+    <button class="filter-tab" data-filter="return_slip_approvals">Return Slips ({{ pending_approvals.return_slip_approvals.count }})</button>
   </div>
 
   <!-- All Pending Items -->
   <div class="approval-section active" data-section="all">
-    {% if pending_approvals.items or pending_approvals.requisition or pending_approvals.overrides or pending_approvals.purchase_orders %}
+    {% if pending_approvals.items or pending_approvals.requisition or pending_approvals.overrides or pending_approvals.purchase_orders or pending_approvals.receiving_approvals or pending_approvals.return_slip_approvals %}
       <!-- Items -->
       {% if pending_approvals.items %}
-      <div class="approval-category">
+      <div class="approval-category" data-category="items">
         <h3><i class="fas fa-cube"></i> New Items ({{ pending_approvals.items.count }})</h3>
         <div class="approval-grid">
           {% for item in pending_approvals.items %}
@@ -413,7 +413,6 @@
               <p><strong>Created:</strong> {{ item.created_at|date:"M d, Y" }}</p>
             </div>
             <div class="approval-actions">
-              <!-- FIX: Add action attribute to point to superadmin_dashboard -->
               <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
                 {% csrf_token %}
                 <input type="hidden" name="item_id" value="{{ item.item_id }}">
@@ -433,7 +432,7 @@
 
       <!-- Requisitions -->
       {% if pending_approvals.requisition %}
-      <div class="approval-category">
+      <div class="approval-category" data-category="requisitions">
         <h3><i class="fas fa-clipboard-list"></i> Requisitions ({{ pending_approvals.requisition.count }})</h3>
         <div class="approval-grid">
           {% for req in pending_approvals.requisition %}
@@ -449,7 +448,6 @@
               <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
             </div>
             <div class="approval-actions">
-              <!-- FIX: Add action attribute -->
               <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
                 {% csrf_token %}
                 <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
@@ -469,7 +467,7 @@
 
       <!-- Stock Overrides -->
       {% if pending_approvals.overrides %}
-      <div class="approval-category">
+      <div class="approval-category" data-category="overrides">
         <h3><i class="fas fa-exchange-alt"></i> Stock Override Requests ({{ pending_approvals.overrides.count }})</h3>
         <div class="approval-grid">
           {% for override in pending_approvals.overrides %}
@@ -490,7 +488,6 @@
               </p>
             </div>
             <div class="approval-actions">
-              <!-- FIX: Add action attribute -->
               <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
                 {% csrf_token %}
                 <input type="hidden" name="override_id" value="{{ override.id }}">
@@ -510,13 +507,13 @@
 
       <!-- Purchase Orders -->
       {% if pending_approvals.purchase_orders %}
-      <div class="approval-category">
+      <div class="approval-category" data-category="purchase_orders">
         <h3><i class="fas fa-file-invoice-dollar"></i> Purchase Orders ({{ pending_approvals.purchase_orders.count }})</h3>
         <div class="approval-grid">
           {% for po in pending_approvals.purchase_orders %}
           <div class="approval-card">
             <div class="approval-header">
-              <h4>PO #00{{ po.po_id }}</h4>
+              <h4>PO #{{ po.po_id }}</h4>
               <span class="badge badge-warning">Pending</span>
             </div>
             <div class="approval-details">
@@ -524,19 +521,134 @@
               <p><strong>Branch:</strong> {{ po.branch.name }}</p>
               <p><strong>Total Amount:</strong> ₱{{ po.total_amount|default:"0.00" }}</p>
               <p><strong>Created By:</strong> {{ po.created_by.first_name }} {{ po.created_by.last_name }}</p>
+              <p><strong>Requisition IDs:</strong> 
+                {% if po.requisition %}
+                  Req #{{ po.requisition.requisition_id }}
+                {% else %}
+                  Multiple requisitions
+                {% endif %}
+              </p>
+              <p><strong>Items:</strong> {{ po.items.count }} items</p>
+              {% if po.expected_delivery_date %}
+              <p><strong>Expected Delivery:</strong> {{ po.expected_delivery_date }}</p>
+              {% endif %}
             </div>
             <div class="approval-actions">
-              <!-- FIX: Add action attribute -->
-              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
-                {% csrf_token %}
-                <input type="hidden" name="po_id" value="{{ po.po_id }}">
-                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
-                  <i class="fas fa-check"></i> Approve
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewPODetails('{{ po.po_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
                 </button>
-                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
-                  <i class="fas fa-times"></i> Reject
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="po_id" value="{{ po.po_id }}">
+                  <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Receiving Approvals -->
+      {% if pending_approvals.receiving_approvals %}
+      <div class="approval-category" data-category="receiving_approvals">
+        <h3><i class="fas fa-truck-loading"></i> Receiving Approvals ({{ pending_approvals.receiving_approvals.count }})</h3>
+        <div class="approval-grid">
+          {% for inspection in pending_approvals.receiving_approvals %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>Receiving Inspection #{{ inspection.inspection_id }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>PO #:</strong> {{ inspection.purchase_order.po_id }}</p>
+              <p><strong>Supplier:</strong> {{ inspection.purchase_order.supplier.name }}</p>
+              <p><strong>Branch:</strong> {{ inspection.purchase_order.branch.name }}</p>
+              <p><strong>Inspected By:</strong> {{ inspection.inspected_by.first_name }} {{ inspection.inspected_by.last_name }}</p>
+              <p><strong>Date:</strong> {{ inspection.inspected_date|date:"M d, Y" }}</p>
+              <p><strong>Items Count:</strong> {{ inspection.items.count }} items</p>
+            </div>
+            <div class="approval-actions">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewReceivingDetails('{{ inspection.inspection_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
                 </button>
-              </form>
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="inspection_id" value="{{ inspection.inspection_id }}">
+                  <button type="submit" name="action" value="approve_receiving" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject_receiving" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Return Slip Approvals -->
+      {% if pending_approvals.return_slip_approvals %}
+      <div class="approval-category" data-category="return_slip_approvals">
+        <h3><i class="fas fa-undo-alt"></i> Return Slip Approvals ({{ pending_approvals.return_slip_approvals.count }})</h3>
+        <div class="approval-grid">
+          {% for return_slip in pending_approvals.return_slip_approvals %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>Return Slip #{{ return_slip.return_slip_number }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>PO #:</strong> {{ return_slip.purchase_order.po_id }}</p>
+              <p><strong>Supplier:</strong> {{ return_slip.purchase_order.supplier.name }}</p>
+              <p><strong>Branch:</strong> {{ return_slip.purchase_order.branch.name }}</p>
+              <p><strong>Created By:</strong> {{ return_slip.created_by.first_name }} {{ return_slip.created_by.last_name }}</p>
+              <p><strong>Date:</strong> {{ return_slip.created_date|date:"M d, Y" }}</p>
+              <p><strong>Items Count:</strong> {{ return_slip.items.count }} items</p>
+              <p><strong>Reason:</strong> {{ return_slip.reason|truncatewords:10 }}</p>
+            </div>
+            <div class="approval-actions">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewReturnSlipDetails('{{ return_slip.return_slip_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
+                </button>
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="return_slip_id" value="{{ return_slip.return_slip_id }}">
+                  <button type="submit" name="action" value="approve_return_slip" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject_return_slip" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
           {% endfor %}
@@ -555,19 +667,348 @@
 
   <!-- Individual filtered sections (initially hidden) -->
   <div class="approval-section" data-section="items">
-    <!-- Items content same as above -->
+    {% if pending_approvals.items %}
+    <div class="approval-category">
+      <h3><i class="fas fa-cube"></i> New Items ({{ pending_approvals.items.count }})</h3>
+      <div class="approval-grid">
+        {% for item in pending_approvals.items %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>{{ item.name }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Category:</strong> {{ item.category.name|default:"—" }}</p>
+            <p><strong>Unit Cost:</strong> ₱{{ item.unit_cost }}</p>
+            <p><strong>Description:</strong> {{ item.description|truncatewords:10 }}</p>
+            <p><strong>Created:</strong> {{ item.created_at|date:"M d, Y" }}</p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="item_id" value="{{ item.item_id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Items</h3>
+      <p>All item requests have been processed.</p>
+    </div>
+    {% endif %}
   </div>
 
   <div class="approval-section" data-section="requisitions">
-    <!-- Requisitions content same as above -->
+    {% if pending_approvals.requisition %}
+    <div class="approval-category">
+      <h3><i class="fas fa-clipboard-list"></i> Requisitions ({{ pending_approvals.requisition.count }})</h3>
+      <div class="approval-grid">
+        {% for req in pending_approvals.requisition %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Requisition #{{ req.requisition_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Branch:</strong> {{ req.branch.name }}</p>
+            <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+            <p><strong>Items:</strong> {{ req.items.count }} items</p>
+            <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Requisitions</h3>
+      <p>All requisition requests have been processed.</p>
+    </div>
+    {% endif %}
   </div>
 
   <div class="approval-section" data-section="overrides">
-    <!-- Overrides content same as above -->
+    {% if pending_approvals.overrides %}
+    <div class="approval-category">
+      <h3><i class="fas fa-exchange-alt"></i> Stock Override Requests ({{ pending_approvals.overrides.count }})</h3>
+      <div class="approval-grid">
+        {% for override in pending_approvals.overrides %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>{{ override.inventory.item.name }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Branch:</strong> {{ override.inventory.branch.name }}</p>
+            <p><strong>Requested By:</strong> {{ override.requested_by.first_name }} {{ override.requested_by.last_name }}</p>
+            <p><strong>Current Stock:</strong> {{ override.inventory.stock_on_hand }}</p>
+            <p><strong>Requested Quantity:</strong> {{ override.new_quantity }}</p>
+            <p><strong>Difference:</strong> 
+                <span class="{% if override.new_quantity > override.inventory.stock_on_hand %}text-success{% else %}text-danger{% endif %}">
+                    {% if override.new_quantity > override.inventory.stock_on_hand %}+{% endif %}{{ override.new_quantity|add:0 }}
+                </span>
+            </p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="override_id" value="{{ override.id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Stock Overrides</h3>
+      <p>All stock override requests have been processed.</p>
+    </div>
+    {% endif %}
   </div>
 
   <div class="approval-section" data-section="purchase_orders">
-    <!-- Purchase Orders content same as above -->
+    {% if pending_approvals.purchase_orders %}
+    <div class="approval-category">
+      <h3><i class="fas fa-file-invoice-dollar"></i> Purchase Orders ({{ pending_approvals.purchase_orders.count }})</h3>
+      <div class="approval-grid">
+        {% for po in pending_approvals.purchase_orders %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>PO #{{ po.po_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Supplier:</strong> {{ po.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ po.branch.name }}</p>
+            <p><strong>Total Amount:</strong> ₱{{ po.total_amount|default:"0.00" }}</p>
+            <p><strong>Created By:</strong> {{ po.created_by.first_name }} {{ po.created_by.last_name }}</p>
+            <p><strong>Requisition IDs:</strong> 
+              {% if po.requisition %}
+                Req #{{ po.requisition.requisition_id }}
+              {% else %}
+                Multiple requisitions
+              {% endif %}
+            </p>
+            <p><strong>Items:</strong> {{ po.items.count }} items</p>
+            {% if po.expected_delivery_date %}
+            <p><strong>Expected Delivery:</strong> {{ po.expected_delivery_date }}</p>
+            {% endif %}
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewPODetails('{{ po.po_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="po_id" value="{{ po.po_id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Purchase Orders</h3>
+      <p>All purchase order requests have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="receiving_approvals">
+    {% if pending_approvals.receiving_approvals %}
+    <div class="approval-category">
+      <h3><i class="fas fa-truck-loading"></i> Receiving Approvals ({{ pending_approvals.receiving_approvals.count }})</h3>
+      <div class="approval-grid">
+        {% for inspection in pending_approvals.receiving_approvals %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Receiving Inspection #{{ inspection.inspection_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>PO #:</strong> {{ inspection.purchase_order.po_id }}</p>
+            <p><strong>Supplier:</strong> {{ inspection.purchase_order.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ inspection.purchase_order.branch.name }}</p>
+            <p><strong>Inspected By:</strong> {{ inspection.inspected_by.first_name }} {{ inspection.inspected_by.last_name }}</p>
+            <p><strong>Date:</strong> {{ inspection.inspected_date|date:"M d, Y" }}</p>
+            <p><strong>Items Count:</strong> {{ inspection.items.count }} items</p>
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewReceivingDetails('{{ inspection.inspection_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="inspection_id" value="{{ inspection.inspection_id }}">
+                <button type="submit" name="action" value="approve_receiving" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject_receiving" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Receiving Approvals</h3>
+      <p>All receiving inspections have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="return_slip_approvals">
+    {% if pending_approvals.return_slip_approvals %}
+    <div class="approval-category">
+      <h3><i class="fas fa-undo-alt"></i> Return Slip Approvals ({{ pending_approvals.return_slip_approvals.count }})</h3>
+      <div class="approval-grid">
+        {% for return_slip in pending_approvals.return_slip_approvals %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Return Slip #{{ return_slip.return_slip_number }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>PO #:</strong> {{ return_slip.purchase_order.po_id }}</p>
+            <p><strong>Supplier:</strong> {{ return_slip.purchase_order.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ return_slip.purchase_order.branch.name }}</p>
+            <p><strong>Created By:</strong> {{ return_slip.created_by.first_name }} {{ return_slip.created_by.last_name }}</p>
+            <p><strong>Date:</strong> {{ return_slip.created_date|date:"M d, Y" }}</p>
+            <p><strong>Items Count:</strong> {{ return_slip.items.count }} items</p>
+            <p><strong>Reason:</strong> {{ return_slip.reason|truncatewords:10 }}</p>
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewReturnSlipDetails('{{ return_slip.return_slip_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="return_slip_id" value="{{ return_slip.return_slip_id }}">
+                <button type="submit" name="action" value="approve_return_slip" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject_return_slip" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Return Slip Approvals</h3>
+      <p>All return slips have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Receiving Details Modal -->
+  <div id="receivingDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+      <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+          <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+              <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                  <i class="fas fa-truck-loading"></i>
+                  <span id="receivingModalTitle">Receiving Inspection Details</span>
+              </h2>
+              <span class="close" onclick="closeReceivingModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+          </div>
+          <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+              <div id="receivingModalContent">
+                  <!-- Content will be loaded via AJAX -->
+              </div>
+          </div>
+          <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+              <button onclick="closeReceivingModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+          </div>
+      </div>
+  </div>
+
+  <!-- Return Slip Details Modal -->
+  <div id="returnSlipDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+      <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+          <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+              <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                  <i class="fas fa-undo-alt"></i>
+                  <span id="returnSlipModalTitle">Return Slip Details</span>
+              </h2>
+              <span class="close" onclick="closeReturnSlipModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+          </div>
+          <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+              <div id="returnSlipModalContent">
+                  <!-- Content will be loaded via AJAX -->
+              </div>
+          </div>
+          <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+              <button onclick="closeReturnSlipModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+          </div>
+      </div>
   </div>
 </section>
 
@@ -619,10 +1060,32 @@
     {% endif %}
   </section>
 
-
+  <!-- PO Details Modal -->
+<div id="poDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+  <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+    <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+      <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fas fa-file-invoice"></i>
+        <span id="modalTitle">Purchase Order Details</span>
+      </h2>
+      <span class="close" onclick="closePOModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+    </div>
+    <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+      <div id="poModalContent">
+        <!-- Content will be loaded via AJAX -->
+        <div style="text-align: center; padding: 40px;">
+          <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #3498db;"></i>
+          <p>Loading purchase order details...</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+      <button onclick="closePOModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+    </div>
+  </div>
+</div>
 
 </main>
-
   <script src="{% static 'main/superadmin.js' %}"></script>
 </body>
 </html>
