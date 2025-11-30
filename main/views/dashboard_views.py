@@ -23,6 +23,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.http import HttpResponse
 import json
 
+from datetime import timedelta
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+import numpy as np
+
 
 logger = logging.getLogger(__name__)
 
@@ -325,6 +330,26 @@ def build_pending_approvals():
         status='pending'
     ).select_related('purchase_order', 'purchase_order__supplier', 'purchase_order__branch', 'created_by') \
      .prefetch_related('items', 'items__inspection_item', 'items__inspection_item__po_item__item')
+    # Stock In: Pending and not deleted
+    pending_stock_in = Requisition.objects.filter(
+        status="Pending",
+        requisition_type="IN",
+        is_deleted=False
+    ).select_related("requested_by", "branch", "approved_by", "deleted_by") \
+     .prefetch_related("items__item")
+
+    # Stock Out: Pending and not deleted
+    pending_stock_out = Requisition.objects.filter(
+        status="Pending",
+        requisition_type="OUT",
+        is_deleted=False
+    ).select_related("requested_by", "branch", "approved_by", "deleted_by") \
+     .prefetch_related("items__item")
+
+    pending_purchase_orders = PurchaseOrder.objects.filter(status='Pending') \
+        .select_related('supplier', 'branch', 'created_by')
+    
+    all_pending_requisitions = pending_stock_in | pending_stock_out
 
     return {
         "items": pending_items,
@@ -333,6 +358,10 @@ def build_pending_approvals():
         "purchase_orders": pending_purchase_orders,
         "receiving_approvals": pending_receiving_approvals,  # NEW
         "return_slip_approvals": pending_return_slip_approvals,  # NEW
+        "requisition": all_pending_requisitions,
+        "stock_in_requisitions": pending_stock_in,
+        "stock_out_requisitions": pending_stock_out,
+        "purchase_orders": pending_purchase_orders,
     }
 
 def superadmin_dashboard(request):
@@ -358,18 +387,53 @@ def superadmin_dashboard(request):
             requisition = get_object_or_404(Requisition, requisition_id=requisition_id)
 
             if action == "approve":
-                requisition.status = "Approved"
+                if requisition.requisition_type == "OUT":
+                    # Stock Out: check inventory
+                    can_approve = True
+                    for item in requisition.items.all():
+                        inventory = Inventory.objects.filter(branch=requisition.branch, item=item.item).first()
+                        available = inventory.stock_on_hand if inventory else 0
+                        if item.quantity_requested > available:
+                            can_approve = False
+                            messages.error(
+                                request,
+                                f"Cannot approve Requisition #{requisition_id}: "
+                                f"{item.item.name} requested ({item.quantity_requested}) "
+                                f"exceeds available stock ({available})."
+                            )
+                            break
+                    if can_approve:
+                        # Reduce stock and approve
+                        for item in requisition.items.all():
+                            inventory = Inventory.objects.get(branch=requisition.branch, item=item.item)
+                            inventory.stock_on_hand -= item.quantity_requested
+                            inventory.save()
+                            item.quantity_approved = item.quantity_requested
+                            item.save()
+                        requisition.status = "Approved"
+                        requisition.approved_by = employee
+                        requisition.approved_at = timezone.now()
+                        requisition.save()
+                        messages.success(request, f"Stock Out Requisition #{requisition_id} approved and inventory updated!")
+                else:
+                    # Stock In or other types
+                    requisition.status = "Approved"
+                    requisition.approved_by = employee
+                    requisition.approved_at = timezone.now()
+                    requisition.save()
+                    messages.success(request, f"Stock In Requisition #{requisition_id} approved successfully!")
+
             elif action == "reject":
                 requisition.status = "Rejected"
+                requisition.approved_by = employee
+                requisition.approved_at = timezone.now()
+                requisition.save()
+                messages.success(request, f"Requisition #{requisition_id} rejected.")
 
-            requisition.approved_by = employee
-            requisition.approved_at = timezone.now()
-            requisition.save()
-            messages.success(request, f"Requisition #{requisition_id} {action}d successfully!")
             return redirect("superadmin_dashboard")
 
         # -------------------
-        # PURCHASE ORDER APPROVAL (with PDF) - UPDATED
+        # PURCHASE ORDER APPROVAL (with PDF)
         # -------------------
         po_id = request.POST.get("po_id")
         if po_id:
@@ -377,6 +441,7 @@ def superadmin_dashboard(request):
             if action == "approve":
                 # CHANGE: Set status to 'sent_to_supplier' instead of 'Approved'
                 po.status = "sent_to_supplier"  # This is the key change
+                po.status = "Approved"
                 po.approved_by = employee
                 po.approved_at = timezone.now()
                 po.save()
@@ -389,6 +454,7 @@ def superadmin_dashboard(request):
                 print(f"PDF saved for PO #{po.po_id}, file name: {po_pdf.pdf_file.name}")
                 print("Saved PDF path:", po_pdf.pdf_file.path)
                 messages.success(request, f"Purchase Order #{po.po_id} approved and sent to supplier!")
+                messages.success(request, f"Purchase Order #{po.po_id} approved and PDF generated!")
             elif action == "reject":
                 po.status = "Rejected"
                 po.approved_by = employee
@@ -594,8 +660,16 @@ def superadmin_dashboard(request):
             messages.success(request, f"Employee {first_name} {last_name} created successfully!")
             return redirect("superadmin_dashboard")
 
+    # -------------------
     # DASHBOARD DATA
+    # -------------------
     pending_approvals = build_pending_approvals()
+
+    # Split requisitions into Stock In and Stock Out
+    pending_requisitions = pending_approvals.get("requisition", Requisition.objects.none())
+    stock_in_requisitions = pending_approvals.get("stock_in_requisitions", Requisition.objects.none())
+    stock_out_requisitions = pending_approvals.get("stock_out_requisitions", Requisition.objects.none())
+
     branches = Branch.objects.all()
     employees = Employee.objects.select_related("branch").all()
     total_employees = employees.count()
@@ -626,6 +700,8 @@ def superadmin_dashboard(request):
         "employees": employees,
         "suppliers": suppliers,
         "pending_approvals": pending_approvals,
+        "stock_in_requisitions": stock_in_requisitions,
+        "stock_out_requisitions": stock_out_requisitions,
         "department_choices": DEPARTMENT_CHOICES,
         "logs": logs,
     })
@@ -809,6 +885,7 @@ def inventory_dashboard(request):
     # Stats - UPDATED to include incoming deliveries AND receiving inspection counts
     total_items = Item.objects.filter(status="Approved").count()
 
+    total_items = Item.objects.filter(status="Approved").count()
     low_stock = Inventory.objects.filter(
         stock_on_hand__lte=10,
         item__status="Approved"
@@ -850,6 +927,9 @@ def inventory_dashboard(request):
     ).order_by('-receiving_inspections__inspected_date')
 
     # Handle POST for new item creation
+    pending_deliveries = 0
+
+    # Handle POST for adding item (your existing code)
     if request.method == "POST":
         item_name = request.POST.get("item_name")
         quantity_on_hand = request.POST.get("quantity")
@@ -916,6 +996,58 @@ def inventory_dashboard(request):
     if search_id:
         inventories = inventories.filter(item__item_id=search_id)
 
+    # -----------------------
+    # Stock Forecasting Logic
+    # -----------------------
+    forecast_days = 30
+    today = timezone.now()
+    forecast_results = []
+
+    for inv in inventories:
+        item = inv.item
+        branch_obj = inv.branch
+
+        # Past 60 days usage
+        start_date = today - timedelta(days=60)
+        requisitions = RequisitionItem.objects.filter(
+            requisition__branch=branch_obj,
+            requisition__created_at__gte=start_date,
+            item=item,
+            quantity_approved__isnull=False
+        )
+
+        if requisitions.exists():
+            data = [{'date': r.requisition.created_at.date(), 'quantity': r.quantity_approved} for r in requisitions]
+            df = pd.DataFrame(data).groupby('date').sum().reset_index()
+            df['date_ordinal'] = df['date'].apply(lambda x: x.toordinal())
+
+            X = df[['date_ordinal']]
+            y = df['quantity']
+
+            model = LinearRegression()
+            model.fit(X, y)
+
+            future_dates = [today + timedelta(days=i) for i in range(1, forecast_days + 1)]
+            future_ordinals = np.array([d.toordinal() for d in future_dates]).reshape(-1, 1)
+            forecasted_usage = model.predict(future_ordinals)
+            total_forecasted = max(0, forecasted_usage.sum())
+            avg_daily_forecast = total_forecasted / forecast_days
+            days_left = inv.stock_on_hand / avg_daily_forecast if avg_daily_forecast > 0 else float('inf')
+        else:
+            total_forecasted = 0
+            avg_daily_forecast = 0
+            days_left = float('inf')
+
+        forecast_results.append({
+            'inventory_id': inv.inventory_id,
+            'branch': branch_obj.name,
+            'item': item.name,
+            'stock_on_hand': inv.stock_on_hand,
+            'forecasted_30d_usage': round(total_forecasted, 1),
+            'avg_daily_usage': round(avg_daily_forecast, 2),
+            'days_left': round(days_left, 1)
+        })
+
     return render(request, "main/inventory.html", {
         "branch_name": branch_name,
         "employee_id": employee_id,
@@ -937,6 +1069,7 @@ def inventory_dashboard(request):
         "receiving_inspection_pos": receiving_inspection_pos,
         "awaiting_approval_pos": awaiting_approval_pos,
         "today": timezone.now(),
+        "forecast_results": forecast_results,  # <-- pass forecasts to template
     })
 
 def mark_as_delivered(request, po_id):
@@ -1052,6 +1185,16 @@ def purchase_order_dashboard(request):
             .select_related('supplier', 'created_by', 'approved_by')\
             .prefetch_related('logs', 'logs__action_by')\
             .order_by('-created_at')
+        # ALL purchase orders for this branch - for PO Logs section
+        # Get PO logs with related data
+        from ..models import POLog
+        po_logs = POLog.objects.filter(
+            purchase_order__branch=branch
+        ).select_related(
+            'purchase_order', 
+            'purchase_order__supplier', 
+            'action_by'
+        ).order_by('-created_at')
 
         # Debug print to console
         print(f"DEBUG - PO Logs count: {po_logs.count()}")

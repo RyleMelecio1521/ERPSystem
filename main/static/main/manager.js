@@ -103,6 +103,8 @@ function showRequisitionDetails(requisitionId) {
                 document.getElementById('detail-priority').textContent = req.priority_level || 'N/A';
                 document.getElementById('detail-title').textContent = req.title || 'No title';
                 document.getElementById('detail-date-needed').textContent = req.needed_by || 'N/A';
+                document.getElementById('detail-type').textContent = requisition.type || 'N/A';
+
                 
                 const statusElement = document.getElementById('detail-status');
                 statusElement.textContent = req.status;

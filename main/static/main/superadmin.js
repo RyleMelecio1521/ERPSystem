@@ -1,21 +1,21 @@
 document.addEventListener("DOMContentLoaded", () => {
+  initSidebarNavigation();
+  initRoleBars();
+  initApprovalsFilter();
+});
+
+// Sidebar nav
+function initSidebarNavigation() {
   const links = document.querySelectorAll(".sidebar a");
   const pages = document.querySelectorAll(".page");
 
   links.forEach(link => {
     link.addEventListener("click", e => {
       e.preventDefault();
-
-      // Remove active class from all links
       links.forEach(l => l.classList.remove("active"));
-
-      // Hide all sections
       pages.forEach(p => p.classList.remove("active"));
 
-      // Add active class to clicked link
       link.classList.add("active");
-
-      // Show selected section
       const target = link.getAttribute("data-page");
       document.getElementById(target).classList.add("active");
     });
@@ -38,10 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const p = parseInt(bar.getAttribute('data-percent') || '0', 10);
     bar.style.width = Math.min(Math.max(p, 0), 100) + '%';
   });
-
-  // Initialize approvals filtering
-  initApprovalsFilter();
-});
+}
 
 // Pending Approvals Filtering
 function initApprovalsFilter() {

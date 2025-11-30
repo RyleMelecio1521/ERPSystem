@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 import json
-from main.models import Employee, Requisition, RequisitionItem, SupplierItem, Inventory
+from main.models import Employee, Requisition, RequisitionItem, SupplierItem, Inventory, PurchaseOrder
 import logging
 
 logger = logging.getLogger(__name__)
@@ -22,14 +22,35 @@ def approve_requisition(request, requisition_id):
             if requisition.branch != manager.branch:
                 messages.error(request, 'You do not have permission to approve this requisition.')
                 return redirect('manager_dashboard')
-            
-            requisition.status = 'Approved'
-            requisition.approved_by = manager
-            requisition.approved_at = timezone.now()
-            requisition.save()
-            
-            messages.success(request, f'Requisition #{requisition_id} has been approved successfully!')
-            
+
+            if requisition.requisition_type == 'IN':
+                # Stock In: approve directly and create PO
+                requisition.status = 'Approved'
+                requisition.approved_by = manager
+                requisition.approved_at = timezone.now()
+                requisition.save()
+
+                # Create Purchase Order
+                for supplier_item in requisition.items.all():
+                    po = PurchaseOrder.objects.create(
+                        requisition=requisition,
+                        branch=requisition.branch,
+                        supplier=supplier_item.item.suppliers.first(),  # or use logic to select supplier
+                        total_amount=requisition.calculated_total,
+                        created_by=manager
+                    )
+                    # Optional: send email, generate PDF, etc.
+                
+                messages.success(request, f'Requisition #{requisition_id} approved and PO created!')
+
+            elif requisition.requisition_type == 'OUT':
+                # Stock Out: mark as pending superadmin approval
+                requisition.status = 'Pending'
+                requisition.approved_by = manager
+                requisition.approved_at = timezone.now()
+                requisition.save()
+                messages.success(request, f'Requisition #{requisition_id} sent to SuperAdmin for approval!')
+
         except Employee.DoesNotExist:
             messages.error(request, 'Manager profile not found.')
         except Exception as e:
@@ -324,6 +345,7 @@ def get_requisition_details(request, requisition_id):
         req_data = {
             'requisition_id': requisition.requisition_id,
             'title': requisition.title,
+            'type': requisition.get_type_display(),
             'remarks': requisition.remarks,
             'created_at': requisition.created_at.strftime('%Y-%m-%d %H:%M'),
             'needed_by': requisition.needed_by.strftime('%Y-%m-%d') if requisition.needed_by else 'N/A',

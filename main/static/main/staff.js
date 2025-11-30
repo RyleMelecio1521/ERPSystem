@@ -522,6 +522,10 @@ function showSummaryModal() {
   document.getElementById('summary-date-requested').textContent = document.getElementById('date-requested').value;
   document.getElementById('summary-priority').textContent = document.querySelector('select[name="priority_level"]').options[document.querySelector('select[name="priority_level"]').selectedIndex].text;
   
+  const typeSelect = document.querySelector('select[name="type"]');
+  const requisitionType = typeSelect ? typeSelect.options[typeSelect.selectedIndex].text : 'IN';
+  document.getElementById('summary-type').textContent = requisitionType;
+
   // USE THE ACTUAL TITLE FIELD
   const titleInput = document.querySelector('input[name="title"]');
   document.getElementById('summary-title').textContent = titleInput ? titleInput.value : 'No title provided';

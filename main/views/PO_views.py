@@ -227,6 +227,7 @@ def create_po(request):
             )
 
             # Create log entry for PO creation
+            from ..models import POLog
             POLog.objects.create(
                 purchase_order=po,
                 action='Created',

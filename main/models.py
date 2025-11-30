@@ -203,6 +203,18 @@ class Requisition(models.Model):
     branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name='requisitions')
     requested_by = models.ForeignKey(Employee, null=True, blank=True, on_delete=models.SET_NULL, related_name='requested_requisitions')
 
+    
+    STOCK_TYPE_CHOICES = [
+    ('IN', 'Stock In'),
+    ('OUT', 'Stock Out'),
+    ]
+
+    requisition_type = models.CharField(
+        max_length=3,
+        choices=STOCK_TYPE_CHOICES,
+        default='IN'
+    )
+
     total_cost = models.DecimalField(
         max_digits=14, 
         decimal_places=2, 

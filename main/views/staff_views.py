@@ -30,6 +30,7 @@ def create_requisition(request):
             description = request.POST.get('description', '')
             priority_level = request.POST.get('priority_level', '')
             needed_by = request.POST.get('needed_by')
+            requisition_type = request.POST.get('type', 'IN')
             
             # Validate required fields
             if not title:
@@ -56,6 +57,7 @@ def create_requisition(request):
                 remarks=description,
                 priority_level=priority_level,
                 needed_by=needed_by,
+                requisition_type=requisition_type,
                 status='Pending',
                 created_at=timezone.now(),
                 total_cost=0.00  # Set initial value to avoid null

@@ -58,6 +58,8 @@
                 <li><a href="#" data-page="incoming-deliveries"><i class="fas fa-truck-loading" style="width:18px;"></i> Incoming Deliveries</a></li>
                 <li><a href="#" data-page="receiving-inspection"><i class="fas fa-clipboard-check" style="width:18px;"></i> Receiving Inspection</a></li>
                 <li><a href="#" data-page="reports"><i class="fas fa-chart-line" style="width:18px;"></i> Reports</a></li>
+                <li><a href="#" data-page="reports"><i class="fas fa-chart-line" style="width:18px;"></i> Reports</a></li>
+                <li><a href="#" data-page="forecast"><i class="fas fa-chart-bar" style="width:18px;"></i> Stock Forecasting</a></li>
             </ul>
         </nav>
 
@@ -588,6 +590,70 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Stock Forecasting -->
+            <section id="forecast" class="page">
+                <h1>Stock Forecasting</h1>
+                <p class="lead">View projected stock usage and days left for each item</p>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Forecast Results</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if inventories %}
+                            <div class="table-responsive">
+                                <table class="inventory-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Item</th>
+                                            <th>Quantity On Hand</th>
+                                            <th>Forecasted 30-Day Usage</th>
+                                            <th>Avg Daily Usage</th>
+                                            <th>Days Left</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for inv in inventories %}
+                                        <tr>
+                                            <td>{{ inv.item.name }}</td>
+                                            <td>{{ inv.stock_on_hand }}</td>
+                                            <td>
+                                                {% for f in forecast_results %}
+                                                    {% if f.inventory_id == inv.inventory_id %}
+                                                        {{ f.forecasted_30d_usage }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                            <td>
+                                                {% for f in forecast_results %}
+                                                    {% if f.inventory_id == inv.inventory_id %}
+                                                        {{ f.avg_daily_usage }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                            <td>
+                                                {% for f in forecast_results %}
+                                                    {% if f.inventory_id == inv.inventory_id %}
+                                                        {{ f.days_left }}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="empty-state">
+                                <h3>No forecast data available</h3>
+                                <p>Make sure inventory and forecast results exist.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </section>
+            
         </main>
     </div>
 

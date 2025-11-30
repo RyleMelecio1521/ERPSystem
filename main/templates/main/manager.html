@@ -260,6 +260,7 @@
                                     <th>Title</th>
                                     <th>Requested By</th>
                                     <th>Category</th>
+                                    <th>Type</th>
                                     <th>Total Cost</th>
                                     <th>Status</th>
                                     <th>Created</th>
@@ -280,6 +281,9 @@
                                                 -
                                             {% endif %}
                                         {% endwith %}
+                                    </td>
+                                    <td>
+                                        {{ req.get_requisition_type_display }}
                                     </td>
                                     <td>
                                         ${{ req.total_cost|floatformat:2 }}

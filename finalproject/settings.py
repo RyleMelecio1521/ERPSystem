@@ -25,13 +25,8 @@ SECRET_KEY = 'django-insecure-y*j)t66o%dxd!@9rxtat#^3e0v-#_&^#krk92hj9)-8ohm8bzt
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']  # ADD THIS LINE
+ALLOWED_HOSTS = []
 
-# ADD THIS ENTIRE SECTION FOR IFRAME SUPPORT
-X_FRAME_OPTIONS = 'SAMEORIGIN'  # Allow iframes from same origin
-
-# Optional: If SAMEORIGIN doesn't work, try this instead:
-# X_FRAME_OPTIONS = 'ALLOWALL'  # This allows from any origin (less secure)
 
 # Application definition
 
@@ -52,7 +47,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',  # This middleware uses X_FRAME_OPTIONS
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
 ROOT_URLCONF = 'finalproject.urls'

@@ -571,6 +571,14 @@
               <label>Requisition Title <span class="required">*</span></label>
               <input type="text" name="title" id="requisition-title" placeholder="Enter requisition title" required>
             </div>
+            
+            <div class="form-group">
+                <label>Requisition Type <span class="required">*</span></label>
+                <select name="type" required>
+                    <option value="IN">Stock In</option>
+                    <option value="OUT">Stock Out</option>
+                </select>
+            </div>
 
             <div class="form-group">
               <label>Requisition Description/Purpose <span class="required">*</span></label>
@@ -1051,6 +1059,13 @@
               <span id="summary-priority"></span>
             </div>
             <div class="summary-item">
+<<<<<<< HEAD
+=======
+              <strong>Requisition Type:</strong>
+              <span id="summary-type"></span>
+            </div>
+            <div class="summary-item">
+>>>>>>> 450014198b9fe46cef11cb91b197115ec41c727f
               <strong>Requisition Title:</strong>
               <span id="summary-title"></span>
             </div>
