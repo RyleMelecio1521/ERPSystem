@@ -1,0 +1,1091 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Superadmin Dashboard</title>
+  <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <style>
+    /* local override: stat cards show icon left, text right */
+    .dashboard-stats { display:flex; gap:16px; align-items:stretch; flex-wrap:wrap; }
+    .dashboard-stats .total_user_box,
+    .dashboard-stats .total_branches_box,
+    .dashboard-stats .total_reports_box,
+    .dashboard-stats .card {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:12px 16px;
+      min-width:200px;
+      box-sizing:border-box;
+    }
+    .dashboard-stats .stat-icon { font-size:24px; color:#2c3e50; width:36px; text-align:center; }
+    .dashboard-stats .stat-content { display:block; }
+    .dashboard-stats .stat-label { margin:0; font-size:13px; color:#666; }
+    .dashboard-stats .stat-value { font-size:20px; font-weight:700; color:#213547; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <h3><a class="navbar-brand" href="#">
+          {% if employee %}
+            {{ employee.last_name }}, {{ employee.first_name }}
+          {% else %}
+            {% if user.is_authenticated %}
+              {{ user.last_name }}, {{ user.first_name }}
+            {% else %}
+              Guest
+            {% endif %}
+          {% endif %}
+      </a></h3>
+      <div>
+        <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main layout -->
+  <div class="main-container">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <ul>
+        <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+        <br>
+        <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-home" style="width:18px;"></i> Overview</a></li>
+        <li><a href="#" data-page="manage-users"><i class="fas fa-users" style="width:18px;"></i> Manage Users</a></li>
+        <li><a href="#" data-page="manage-suppliers"><i class="fas fa-building" style="width:18px;"></i> Manage Suppliers</a></li>
+        <li><a href="#" data-page="branches"><i class="fas fa-map-marker-alt" style="width:18px;"></i> Branches</a></li>
+        <li><a href="#" data-page="pending-approvals"><i class="fas fa-hourglass-half" style="width:18px;"></i> Pending Approvals</a></li>
+        <li><a href="#" data-page="reports"><i class="fas fa-chart-bar" style="width:18px;"></i> Reports</a></li>
+        <li><a href="#" data-page="logs"><i class="fas fa-clipboard-list" style="width:18px;"></i> Logs</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+  <!-- Dashboard/Overview -->
+  <section id="dashboard" class="page active">
+    <h1>System Overview</h1>
+    <p class="lead">Monitor and manage the System</p>
+    
+    <div class="dashboard-stats">
+      <div class="total_user_box">
+        <div class="stat-icon"><i class="fas fa-users"></i></div>
+        <div class="stat-content">
+          <div class="stat-label">Total Users</div>
+          <div class="stat-value">{{ total_employees|default:0 }}</div>
+        </div>
+      </div>
+      <div class="total_branches_box">
+        <div class="stat-icon"><i class="fas fa-map-marker-alt"></i></div>
+        <div class="stat-content">
+          <div class="stat-label">Branches</div>
+          <div class="stat-value">{{ total_branches|default:0 }}</div>
+        </div>
+      </div>
+      <div class="total_reports_box">
+        <div class="stat-icon"><i class="fas fa-file-alt"></i></div>
+        <div class="stat-content">
+          <div class="stat-label">Reports</div>
+          <div class="stat-value">{{ total_reports|default:0 }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h5>Quick Actions</h5>
+      <a href="#" class="btn btn-primary" data-page="manage-users">Add Employee</a>
+      <a href="#" class="btn btn-secondary">View Reports</a>
+    </div>
+
+    <div class="dashboard-panels">
+      <div class="recent_activities">
+        <h5>Recent Activities</h5>
+      </div>
+
+      <div class="user_role_distribution">
+        <h5>User Role Distribution</h5>
+      <div class="role-bars">
+        <!-- Updated to match Employee.ROLE_CHOICES -->
+        <div class="role-row">
+          <div class="role-name">Super Admin</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.SuperAdmin|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.SuperAdmin|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Admin</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Admin|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Admin|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Manager</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Manager|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Manager|default:0 }}</div>
+        </div>
+        <div class="role-row">
+          <div class="role-name">Staff</div>
+          <div class="role-bar-wrap"><div class="role-bar" data-percent="{{ role_percent.Staff|default:0 }}"></div></div>
+          <div class="role-count">{{ role_counts.Staff|default:0 }}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<section id="manage-users" class="page" style="font-family: Arial, sans-serif; padding: 30px; max-width: 1100px; margin: auto;">
+  <h1 style="color: #2c3e50;">User Management</h1>
+  <p style="color: #555;">Manage your employees, assign branches, and control access levels.</p>
+
+  <!-- Employee List -->
+  <div style="background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,0.1);">
+    <h2 style="margin-bottom: 15px; color: #34495e;">Existing Employees</h2>
+
+    <table style="width: 100%; min-width:900px; border-collapse: collapse;">
+      <thead>
+        <tr style="background: #2980b9; color: white;">
+          <th style="padding: 10px; text-align: left;">ID</th>
+          <th style="padding: 10px; text-align: left;">Full Name</th>
+          <th style="padding: 10px; text-align: left;">Username</th>
+          <th style="padding: 10px; text-align: left;">Email</th>
+          <th style="padding: 10px; text-align: left;">Role</th>
+          <th style="padding: 10px; text-align: left;">Branch</th>
+          <th style="padding: 10px; text-align: left;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if employees %}
+          {% for emp in employees %}
+            <tr style="border-bottom: 1px solid #ddd;">
+              <td style="padding: 10px;">{{ emp.employee_id }}</td>
+              <td style="padding: 10px;">{{ emp.first_name }} {{ emp.last_name }}</td>
+              <td style="padding: 10px;">{{ emp.username }}</td>
+              <td style="padding: 10px;">{{ emp.email }}</td>
+              <td style="padding: 10px;">{{ emp.role }}</td>
+              <td style="padding: 10px;">{{ emp.branch.name|default:"—" }}</td>
+              <td style="padding: 10px;">
+                {% if emp.role == "SuperAdmin" %}
+                  <!-- Show non-interactive warning/lock icon for SuperAdmin -->
+                  <span title="Super Admin cannot be edited or deleted" style="color:#f39c12; display:inline-flex; align-items:center;">
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true" style="margin-right:6px;"></i>
+                    <small style="font-size:12px;color:#7f8c8d;">Protected</small>
+                  </span>
+                {% else %}
+                  <!-- Edit: navigate to edit page/handler (GET) -->
+                  <a href="" title="Edit" style="color: #27ae60; text-decoration: none; margin-right: 10px;">
+                    <i class="fas fa-edit" aria-hidden="true"></i>
+                  </a>
+
+                  <!-- Delete: POST to delete route with CSRF and confirmation -->
+                  <form method="POST" action="{% url 'delete_employee' emp.employee_id %}" style="display:inline;" onsubmit="return confirm('Delete this employee?');">
+                    {% csrf_token %}
+                    <button type="submit" title="Delete" style="background:none;border:none;padding:0;color:#c0392b;cursor:pointer;">
+                      <i class="fas fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+              
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 10px; color: #888;">
+              No employees found. (If you expect items here, make sure the view passes 'employees' and 'branches' into the template context.)
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <br>
+  <br>
+  
+  <!-- Create Employee Form -->
+  <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; box-shadow: 0 0 5px rgba(0,0,0,0.1); margin-bottom: 30px;">
+    <h2 style="margin-bottom: 15px; color: #34495e;">Register New Employee</h2>
+
+    <form method="POST" action="{% url 'superadmin_dashboard' %}" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+      {% csrf_token %}
+      <input type="text" name="first_name" placeholder="First Name" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="text" name="last_name" placeholder="Last Name" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="text" name="username" placeholder="Username" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="email" name="email" placeholder="Email" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+      <input type="password" name="password" placeholder="Password" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+
+      <select name="department" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        <option value="">Select Department</option>
+        {% for key, value in department_choices %}
+          <option value="{{ key }}">{{ value }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="role" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        <option value="">Select Role</option>
+        <option value="SuperAdmin">Super Admin</option>
+        <option value="Admin">Admin</option>
+        <option value="Manager">Manager</option>
+        <option value="Staff">Staff</option>
+        <option value="Inventory_officer">Inventory Officer</option>
+        <option value="Purchase_officer">Purchase Order Officer</option>
+      </select>
+
+      <select name="branch" required style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+        <option value="">Select Branch</option>
+        {% if branches %}
+          {% for branch in branches %}
+            <option value="{{ branch.pk }}">{{ branch.name }}</option>
+          {% endfor %}
+        {% else %}
+          <option disabled>No branches found. Please add a branch first.</option>
+        {% endif %}
+      </select>
+
+      <div style="grid-column: span 2; text-align: right;">
+        <button type="submit" style="background: #2980b9; color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer;">
+          Register Employee
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div style="text-align: center; margin-top: 20px;">
+    <a href="{% url 'superadmin_dashboard' %}" style="color: #2980b9; text-decoration: none;">← Back to Dashboard</a>
+  </div>
+</section>
+
+<section id="manage-suppliers" class="page">
+    <h1>Manage Suppliers</h1>
+    <p>View and manage all suppliers in the system.</p>
+
+    <!-- Add New Supplier Form -->
+    <div class="card" style="margin-bottom: 30px;">
+        <h3>Register New Supplier</h3>
+        <form method="POST" action="{% url 'add_supplier' %}">
+            {% csrf_token %}
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Supplier Name *</label>
+                    <input type="text" name="name" placeholder="Enter supplier name" required>
+                </div>
+                <div class="form-group">
+                    <label>Contact Person</label>
+                    <input type="text" name="contact_person" placeholder="Contact person name">
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" name="email" placeholder="supplier@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone_number" placeholder="+1 (555) 123-4567">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Address</label>
+                <textarea name="address" placeholder="Full supplier address" rows="3"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Add Supplier</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Suppliers List -->
+    <div class="card">
+        <h3>All Suppliers</h3>
+        
+        {% if suppliers %}
+        <div class="table-responsive">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background: #2980b9; color: white;">
+                        <th style="padding: 12px; text-align: left;">ID</th>
+                        <th style="padding: 12px; text-align: left;">Supplier Name</th>
+                        <th style="padding: 12px; text-align: left;">Contact Person</th>
+                        <th style="padding: 12px; text-align: left;">Email</th>
+                        <th style="padding: 12px; text-align: left;">Phone</th>
+                        <th style="padding: 12px; text-align: left;">Address</th>
+                        <th style="padding: 12px; text-align: left;">Status</th>
+                        <th style="padding: 12px; text-align: left;">Created At</th>
+                        <th style="padding: 12px; text-align: left;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for supplier in suppliers %}
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <td style="padding: 12px;">{{ supplier.supplier_id }}</td>
+                        <td style="padding: 12px; font-weight: 500;">{{ supplier.name }}</td>
+                        <td style="padding: 12px;">{{ supplier.contact_person|default:"—" }}</td>
+                        <td style="padding: 12px;">{{ supplier.email|default:"—" }}</td>
+                        <td style="padding: 12px;">{{ supplier.phone_number|default:"—" }}</td>
+                        <td style="padding: 12px; max-width: 200px;">{{ supplier.address|default:"—"|truncatewords:10 }}</td>
+                        <td style="padding: 12px;">
+                            <span class="status {% if supplier.is_active %}active{% else %}inactive{% endif %}">
+                                {% if supplier.is_active %}Active{% else %}Inactive{% endif %}
+                            </span>
+                        </td>
+                        <td style="padding: 12px;">{{ supplier.created_at|date:"Y-m-d" }}</td>
+                        <td style="padding: 12px;">
+                            <div style="display: flex; gap: 8px;">
+                                <!-- Toggle Active/Inactive -->
+                                <form method="POST" action="{% url 'toggle_supplier_status' supplier.supplier_id %}" style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-sm {% if supplier.is_active %}btn-warning{% else %}btn-success{% endif %}" 
+                                            title="{% if supplier.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                        {% if supplier.is_active %}
+                                            <i class="fas fa-pause"></i>
+                                        {% else %}
+                                            <i class="fas fa-play"></i>
+                                        {% endif %}
+                                    </button>
+                                </form>
+                                
+                                <!-- Edit Button -->
+                                <button type="button" class="btn-sm btn-info" 
+                                        onclick="editSupplier('{{ supplier.supplier_id|escapejs }}')"
+                                        title="Edit">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                
+                                <!-- Delete Button -->
+                                <form method="POST" action="{% url 'delete_supplier' supplier.supplier_id %}" 
+                                      style="display: inline;" 
+                                      onsubmit="return confirm('Are you sure you want to delete this supplier? This action cannot be undone.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-sm btn-danger" title="Delete">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 40px; color: #666;">
+            <i class="fas fa-building" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
+            <p>No suppliers found. Add your first supplier using the form above.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section id="pending-approvals" class="page">
+  <div class="approvals-header">
+    <h1>Pending Approvals</h1>
+    <p>Review and approve/reject actions that require admin attention.</p>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="filter-tabs">
+    <button class="filter-tab active" data-filter="all">All Pending</button>
+    <button class="filter-tab" data-filter="items">Items ({{ pending_approvals.items.count }})</button>
+    <button class="filter-tab" data-filter="requisitions">Requisitions ({{ pending_approvals.requisition.count }})</button>
+    <button class="filter-tab" data-filter="overrides">Stock Overrides ({{ pending_approvals.overrides.count }})</button>
+    <button class="filter-tab" data-filter="purchase_orders">Purchase Orders ({{ pending_approvals.purchase_orders.count }})</button>
+    <button class="filter-tab" data-filter="receiving_approvals">Receiving ({{ pending_approvals.receiving_approvals.count }})</button>
+    <button class="filter-tab" data-filter="return_slip_approvals">Return Slips ({{ pending_approvals.return_slip_approvals.count }})</button>
+  </div>
+
+  <!-- All Pending Items -->
+  <div class="approval-section active" data-section="all">
+    {% if pending_approvals.items or pending_approvals.requisition or pending_approvals.overrides or pending_approvals.purchase_orders or pending_approvals.receiving_approvals or pending_approvals.return_slip_approvals %}
+      <!-- Items -->
+      {% if pending_approvals.items %}
+      <div class="approval-category" data-category="items">
+        <h3><i class="fas fa-cube"></i> New Items ({{ pending_approvals.items.count }})</h3>
+        <div class="approval-grid">
+          {% for item in pending_approvals.items %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>{{ item.name }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>Category:</strong> {{ item.category.name|default:"—" }}</p>
+              <p><strong>Unit Cost:</strong> ₱{{ item.unit_cost }}</p>
+              <p><strong>Description:</strong> {{ item.description|truncatewords:10 }}</p>
+              <p><strong>Created:</strong> {{ item.created_at|date:"M d, Y" }}</p>
+            </div>
+            <div class="approval-actions">
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+                {% csrf_token %}
+                <input type="hidden" name="item_id" value="{{ item.item_id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Requisitions -->
+      {% if pending_approvals.requisition %}
+      <div class="approval-category" data-category="requisitions">
+        <h3><i class="fas fa-clipboard-list"></i> Requisitions ({{ pending_approvals.requisition.count }})</h3>
+        <div class="approval-grid">
+          {% for req in pending_approvals.requisition %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>Requisition #{{ req.requisition_id }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>Branch:</strong> {{ req.branch.name }}</p>
+              <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+              <p><strong>Items:</strong> {{ req.items.count }} items</p>
+              <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
+            </div>
+            <div class="approval-actions">
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+                {% csrf_token %}
+                <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Stock Overrides -->
+      {% if pending_approvals.overrides %}
+      <div class="approval-category" data-category="overrides">
+        <h3><i class="fas fa-exchange-alt"></i> Stock Override Requests ({{ pending_approvals.overrides.count }})</h3>
+        <div class="approval-grid">
+          {% for override in pending_approvals.overrides %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>{{ override.inventory.item.name }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>Branch:</strong> {{ override.inventory.branch.name }}</p>
+              <p><strong>Requested By:</strong> {{ override.requested_by.first_name }} {{ override.requested_by.last_name }}</p>
+              <p><strong>Current Stock:</strong> {{ override.inventory.stock_on_hand }}</p>
+              <p><strong>Requested Quantity:</strong> {{ override.new_quantity }}</p>
+              <p><strong>Difference:</strong> 
+                  <span class="{% if override.new_quantity > override.inventory.stock_on_hand %}text-success{% else %}text-danger{% endif %}">
+                      {% if override.new_quantity > override.inventory.stock_on_hand %}+{% endif %}{{ override.new_quantity|add:0 }}
+                  </span>
+              </p>
+            </div>
+            <div class="approval-actions">
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+                {% csrf_token %}
+                <input type="hidden" name="override_id" value="{{ override.id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Purchase Orders -->
+      {% if pending_approvals.purchase_orders %}
+      <div class="approval-category" data-category="purchase_orders">
+        <h3><i class="fas fa-file-invoice-dollar"></i> Purchase Orders ({{ pending_approvals.purchase_orders.count }})</h3>
+        <div class="approval-grid">
+          {% for po in pending_approvals.purchase_orders %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>PO #{{ po.po_id }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>Supplier:</strong> {{ po.supplier.name }}</p>
+              <p><strong>Branch:</strong> {{ po.branch.name }}</p>
+              <p><strong>Total Amount:</strong> ₱{{ po.total_amount|default:"0.00" }}</p>
+              <p><strong>Created By:</strong> {{ po.created_by.first_name }} {{ po.created_by.last_name }}</p>
+              <p><strong>Requisition IDs:</strong> 
+                {% if po.requisition %}
+                  Req #{{ po.requisition.requisition_id }}
+                {% else %}
+                  Multiple requisitions
+                {% endif %}
+              </p>
+              <p><strong>Items:</strong> {{ po.items.count }} items</p>
+              {% if po.expected_delivery_date %}
+              <p><strong>Expected Delivery:</strong> {{ po.expected_delivery_date }}</p>
+              {% endif %}
+            </div>
+            <div class="approval-actions">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewPODetails('{{ po.po_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
+                </button>
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="po_id" value="{{ po.po_id }}">
+                  <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Receiving Approvals -->
+      {% if pending_approvals.receiving_approvals %}
+      <div class="approval-category" data-category="receiving_approvals">
+        <h3><i class="fas fa-truck-loading"></i> Receiving Approvals ({{ pending_approvals.receiving_approvals.count }})</h3>
+        <div class="approval-grid">
+          {% for inspection in pending_approvals.receiving_approvals %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>Receiving Inspection #{{ inspection.inspection_id }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>PO #:</strong> {{ inspection.purchase_order.po_id }}</p>
+              <p><strong>Supplier:</strong> {{ inspection.purchase_order.supplier.name }}</p>
+              <p><strong>Branch:</strong> {{ inspection.purchase_order.branch.name }}</p>
+              <p><strong>Inspected By:</strong> {{ inspection.inspected_by.first_name }} {{ inspection.inspected_by.last_name }}</p>
+              <p><strong>Date:</strong> {{ inspection.inspected_date|date:"M d, Y" }}</p>
+              <p><strong>Items Count:</strong> {{ inspection.items.count }} items</p>
+            </div>
+            <div class="approval-actions">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewReceivingDetails('{{ inspection.inspection_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
+                </button>
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="inspection_id" value="{{ inspection.inspection_id }}">
+                  <button type="submit" name="action" value="approve_receiving" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject_receiving" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Return Slip Approvals -->
+      {% if pending_approvals.return_slip_approvals %}
+      <div class="approval-category" data-category="return_slip_approvals">
+        <h3><i class="fas fa-undo-alt"></i> Return Slip Approvals ({{ pending_approvals.return_slip_approvals.count }})</h3>
+        <div class="approval-grid">
+          {% for return_slip in pending_approvals.return_slip_approvals %}
+          <div class="approval-card">
+            <div class="approval-header">
+              <h4>Return Slip #{{ return_slip.return_slip_number }}</h4>
+              <span class="badge badge-warning">Pending</span>
+            </div>
+            <div class="approval-details">
+              <p><strong>PO #:</strong> {{ return_slip.purchase_order.po_id }}</p>
+              <p><strong>Supplier:</strong> {{ return_slip.purchase_order.supplier.name }}</p>
+              <p><strong>Branch:</strong> {{ return_slip.purchase_order.branch.name }}</p>
+              <p><strong>Created By:</strong> {{ return_slip.created_by.first_name }} {{ return_slip.created_by.last_name }}</p>
+              <p><strong>Date:</strong> {{ return_slip.created_date|date:"M d, Y" }}</p>
+              <p><strong>Items Count:</strong> {{ return_slip.items.count }} items</p>
+              <p><strong>Reason:</strong> {{ return_slip.reason|truncatewords:10 }}</p>
+            </div>
+            <div class="approval-actions">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <!-- View Details Button -->
+                <button type="button" class="btn btn-info btn-sm" 
+                        onclick="viewReturnSlipDetails('{{ return_slip.return_slip_id|escapejs }}')"
+                        style="display: flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-eye"></i> Details
+                </button>
+                
+                <!-- Approve/Reject Forms -->
+                <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="return_slip_id" value="{{ return_slip.return_slip_id }}">
+                  <button type="submit" name="action" value="approve_return_slip" class="btn btn-success btn-sm">
+                    <i class="fas fa-check"></i> Approve
+                  </button>
+                  <button type="submit" name="action" value="reject_return_slip" class="btn btn-danger btn-sm">
+                    <i class="fas fa-times"></i> Reject
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+    {% else %}
+      <div class="empty-state">
+        <i class="fas fa-check-circle"></i>
+        <h3>No Pending Approvals</h3>
+        <p>All approval requests have been processed.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Individual filtered sections (initially hidden) -->
+  <div class="approval-section" data-section="items">
+    {% if pending_approvals.items %}
+    <div class="approval-category">
+      <h3><i class="fas fa-cube"></i> New Items ({{ pending_approvals.items.count }})</h3>
+      <div class="approval-grid">
+        {% for item in pending_approvals.items %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>{{ item.name }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Category:</strong> {{ item.category.name|default:"—" }}</p>
+            <p><strong>Unit Cost:</strong> ₱{{ item.unit_cost }}</p>
+            <p><strong>Description:</strong> {{ item.description|truncatewords:10 }}</p>
+            <p><strong>Created:</strong> {{ item.created_at|date:"M d, Y" }}</p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="item_id" value="{{ item.item_id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Items</h3>
+      <p>All item requests have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="requisitions">
+    {% if pending_approvals.requisition %}
+    <div class="approval-category">
+      <h3><i class="fas fa-clipboard-list"></i> Requisitions ({{ pending_approvals.requisition.count }})</h3>
+      <div class="approval-grid">
+        {% for req in pending_approvals.requisition %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Requisition #{{ req.requisition_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Branch:</strong> {{ req.branch.name }}</p>
+            <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+            <p><strong>Items:</strong> {{ req.items.count }} items</p>
+            <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Requisitions</h3>
+      <p>All requisition requests have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="overrides">
+    {% if pending_approvals.overrides %}
+    <div class="approval-category">
+      <h3><i class="fas fa-exchange-alt"></i> Stock Override Requests ({{ pending_approvals.overrides.count }})</h3>
+      <div class="approval-grid">
+        {% for override in pending_approvals.overrides %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>{{ override.inventory.item.name }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Branch:</strong> {{ override.inventory.branch.name }}</p>
+            <p><strong>Requested By:</strong> {{ override.requested_by.first_name }} {{ override.requested_by.last_name }}</p>
+            <p><strong>Current Stock:</strong> {{ override.inventory.stock_on_hand }}</p>
+            <p><strong>Requested Quantity:</strong> {{ override.new_quantity }}</p>
+            <p><strong>Difference:</strong> 
+                <span class="{% if override.new_quantity > override.inventory.stock_on_hand %}text-success{% else %}text-danger{% endif %}">
+                    {% if override.new_quantity > override.inventory.stock_on_hand %}+{% endif %}{{ override.new_quantity|add:0 }}
+                </span>
+            </p>
+          </div>
+          <div class="approval-actions">
+            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form">
+              {% csrf_token %}
+              <input type="hidden" name="override_id" value="{{ override.id }}">
+              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                <i class="fas fa-check"></i> Approve
+              </button>
+              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                <i class="fas fa-times"></i> Reject
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Stock Overrides</h3>
+      <p>All stock override requests have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="purchase_orders">
+    {% if pending_approvals.purchase_orders %}
+    <div class="approval-category">
+      <h3><i class="fas fa-file-invoice-dollar"></i> Purchase Orders ({{ pending_approvals.purchase_orders.count }})</h3>
+      <div class="approval-grid">
+        {% for po in pending_approvals.purchase_orders %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>PO #{{ po.po_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>Supplier:</strong> {{ po.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ po.branch.name }}</p>
+            <p><strong>Total Amount:</strong> ₱{{ po.total_amount|default:"0.00" }}</p>
+            <p><strong>Created By:</strong> {{ po.created_by.first_name }} {{ po.created_by.last_name }}</p>
+            <p><strong>Requisition IDs:</strong> 
+              {% if po.requisition %}
+                Req #{{ po.requisition.requisition_id }}
+              {% else %}
+                Multiple requisitions
+              {% endif %}
+            </p>
+            <p><strong>Items:</strong> {{ po.items.count }} items</p>
+            {% if po.expected_delivery_date %}
+            <p><strong>Expected Delivery:</strong> {{ po.expected_delivery_date }}</p>
+            {% endif %}
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewPODetails('{{ po.po_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="po_id" value="{{ po.po_id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Purchase Orders</h3>
+      <p>All purchase order requests have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="receiving_approvals">
+    {% if pending_approvals.receiving_approvals %}
+    <div class="approval-category">
+      <h3><i class="fas fa-truck-loading"></i> Receiving Approvals ({{ pending_approvals.receiving_approvals.count }})</h3>
+      <div class="approval-grid">
+        {% for inspection in pending_approvals.receiving_approvals %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Receiving Inspection #{{ inspection.inspection_id }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>PO #:</strong> {{ inspection.purchase_order.po_id }}</p>
+            <p><strong>Supplier:</strong> {{ inspection.purchase_order.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ inspection.purchase_order.branch.name }}</p>
+            <p><strong>Inspected By:</strong> {{ inspection.inspected_by.first_name }} {{ inspection.inspected_by.last_name }}</p>
+            <p><strong>Date:</strong> {{ inspection.inspected_date|date:"M d, Y" }}</p>
+            <p><strong>Items Count:</strong> {{ inspection.items.count }} items</p>
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewReceivingDetails('{{ inspection.inspection_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="inspection_id" value="{{ inspection.inspection_id }}">
+                <button type="submit" name="action" value="approve_receiving" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject_receiving" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Receiving Approvals</h3>
+      <p>All receiving inspections have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="approval-section" data-section="return_slip_approvals">
+    {% if pending_approvals.return_slip_approvals %}
+    <div class="approval-category">
+      <h3><i class="fas fa-undo-alt"></i> Return Slip Approvals ({{ pending_approvals.return_slip_approvals.count }})</h3>
+      <div class="approval-grid">
+        {% for return_slip in pending_approvals.return_slip_approvals %}
+        <div class="approval-card">
+          <div class="approval-header">
+            <h4>Return Slip #{{ return_slip.return_slip_number }}</h4>
+            <span class="badge badge-warning">Pending</span>
+          </div>
+          <div class="approval-details">
+            <p><strong>PO #:</strong> {{ return_slip.purchase_order.po_id }}</p>
+            <p><strong>Supplier:</strong> {{ return_slip.purchase_order.supplier.name }}</p>
+            <p><strong>Branch:</strong> {{ return_slip.purchase_order.branch.name }}</p>
+            <p><strong>Created By:</strong> {{ return_slip.created_by.first_name }} {{ return_slip.created_by.last_name }}</p>
+            <p><strong>Date:</strong> {{ return_slip.created_date|date:"M d, Y" }}</p>
+            <p><strong>Items Count:</strong> {{ return_slip.items.count }} items</p>
+            <p><strong>Reason:</strong> {{ return_slip.reason|truncatewords:10 }}</p>
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- View Details Button -->
+              <button type="button" class="btn btn-info btn-sm" 
+                      onclick="viewReturnSlipDetails('{{ return_slip.return_slip_id|escapejs }}')"
+                      style="display: flex; align-items: center; gap: 4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
+              
+              <!-- Approve/Reject Forms -->
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display: flex; gap: 8px;">
+                {% csrf_token %}
+                <input type="hidden" name="return_slip_id" value="{{ return_slip.return_slip_id }}">
+                <button type="submit" name="action" value="approve_return_slip" class="btn btn-success btn-sm">
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject_return_slip" class="btn btn-danger btn-sm">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <h3>No Pending Return Slip Approvals</h3>
+      <p>All return slips have been processed.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Receiving Details Modal -->
+  <div id="receivingDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+      <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+          <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+              <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                  <i class="fas fa-truck-loading"></i>
+                  <span id="receivingModalTitle">Receiving Inspection Details</span>
+              </h2>
+              <span class="close" onclick="closeReceivingModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+          </div>
+          <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+              <div id="receivingModalContent">
+                  <!-- Content will be loaded via AJAX -->
+              </div>
+          </div>
+          <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+              <button onclick="closeReceivingModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+          </div>
+      </div>
+  </div>
+
+  <!-- Return Slip Details Modal -->
+  <div id="returnSlipDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+      <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+          <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+              <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                  <i class="fas fa-undo-alt"></i>
+                  <span id="returnSlipModalTitle">Return Slip Details</span>
+              </h2>
+              <span class="close" onclick="closeReturnSlipModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+          </div>
+          <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+              <div id="returnSlipModalContent">
+                  <!-- Content will be loaded via AJAX -->
+              </div>
+          </div>
+          <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+              <button onclick="closeReturnSlipModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+          </div>
+      </div>
+  </div>
+</section>
+
+  <!-- Branches -->
+  <section id="branches" class="page">
+    <h1>Branches</h1>
+    <p>View and manage all branches here.</p>
+  </section>
+
+  <!-- Reports -->
+  <section id="reports" class="page">
+    <h1>Reports</h1>
+    <p>Generate and view reports here.</p>
+  </section>
+
+  <section id="logs" class="page">
+    <h1>Activity Logs</h1>
+    <p>View recent actions performed by employees.</p>
+
+    {% if logs %}
+    <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
+      <thead>
+        <tr style="background: #2c3e50; color: white;">
+          <th style="padding: 10px;">Actor</th>
+          <th style="padding: 10px;">Action</th>
+          <th style="padding: 10px;">Description</th>
+          <th style="padding: 10px;">Date & Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr style="border-bottom: 1px solid #ddd;">
+          <td style="padding: 10px;">
+            {% if log.actor_employee %}
+              {{ log.actor_employee.first_name }} {{ log.actor_employee.last_name }}
+            {% else %}
+              System
+            {% endif %}
+          </td>
+          <td style="padding: 10px;">{{ log.verb }}</td>
+          <td style="padding: 10px;">{{ log.description }}</td>
+          <td style="padding: 10px;">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>No logs found.</p>
+    {% endif %}
+  </section>
+
+  <!-- PO Details Modal -->
+<div id="poDetailsModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+  <div class="modal-content" style="background-color: #fefefe; margin: 5% auto; padding: 0; border: 1px solid #888; width: 80%; max-width: 800px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
+    <div class="modal-header" style="background: linear-gradient(135deg, #000000 0%, #464646 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0;">
+      <h2 style="margin: 0; display: flex; align-items: center; gap: 10px;">
+        <i class="fas fa-file-invoice"></i>
+        <span id="modalTitle">Purchase Order Details</span>
+      </h2>
+      <span class="close" onclick="closePOModal()" style="color: white; float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1;">&times;</span>
+    </div>
+    <div class="modal-body" style="padding: 20px; max-height: 70vh; overflow-y: auto;">
+      <div id="poModalContent">
+        <!-- Content will be loaded via AJAX -->
+        <div style="text-align: center; padding: 40px;">
+          <i class="fas fa-spinner fa-spin" style="font-size: 24px; color: #3498db;"></i>
+          <p>Loading purchase order details...</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer" style="padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #dee2e6; border-radius: 0 0 8px 8px; text-align: right;">
+      <button onclick="closePOModal()" class="btn btn-secondary" style="padding: 8px 16px;">Close</button>
+    </div>
+  </div>
+</div>
+
+</main>
+  <script src="{% static 'main/superadmin.js' %}"></script>
+</body>
+</html>

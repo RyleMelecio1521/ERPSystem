@@ -1,0 +1,1271 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Staff Dashboard</title>
+  <link rel="stylesheet" href="{% static 'main/superadmin.css' %}">
+  <link rel="stylesheet" href="{% static 'main/staff.css' %}">
+  <!-- Font Awesome (icons) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+
+  <style>
+    /* Small overrides to fit staff into superadmin layout */
+    .topbar{background:#111;color:#fff;padding:12px 20px}
+    .topbar .brand{font-weight:700}
+    .user-area{float:right}
+    .layout{display:flex}
+    .sidebar{width:220px;background:#fff;padding:20px;min-height:100vh}
+    .sidebar ul{list-style:none;padding:0}
+    .sidebar li.logo{font-weight:700;margin-bottom:12px}
+    .sidebar a{display:block;padding:8px;border-radius:6px;color:#333;text-decoration:none}
+    .sidebar a.active, .sidebar a:hover{background:#007bff;color:#fff}
+    .main{flex:1;padding:20px;background:#f5f7fa;min-height:100vh}
+    .page-header h1{margin:0}
+    .stats{display:flex;gap:16px;margin-top:16px}
+    .stats .card{flex:1}
+
+    /* Requisition list */
+    .list-item{background:#fff;border:1px solid #e6e9ee;padding:12px;border-radius:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+    .item-meta{color:#6b7280;font-size:0.9rem}
+    .status{padding:4px 8px;border-radius:20px;font-size:0.85rem}
+    .status.pending{background:#fff3cd;color:#856404;border:1px solid #ffeeba}
+    .status.approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+    .status.rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+
+    /* Create requisition form */
+    .req-form{background:#fff;padding:16px;border-radius:8px;border:1px solid #ececec}
+    .req-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .req-row{display:grid;grid-template-columns:1fr 120px 120px 60px;gap:8px;align-items:center}
+    .req-row select,.req-row input{padding:8px;border:1px solid #ccc;border-radius:6px}
+    .small-btn{padding:6px 10px;border-radius:6px;text-decoration:none;background:#007bff;color:#fff}
+    .muted{color:#6b7280}
+
+    /* hidden pages handled by .page */
+    .page{display:none}
+    .page.active{display:block}
+
+    /* Document Tracking Styles */
+    .search-filters {
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        border: 1px solid #e6e9ee;
+    }
+    
+    .filter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        align-items: end;
+    }
+    
+    .documents-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .documents-table th,
+    .documents-table td {
+        padding: 12px 15px;
+        text-align: left;
+        border-bottom: 1px solid #e6e9ee;
+    }
+    
+    .documents-table th {
+        background: #f8f9fa;
+        font-weight: 600;
+        color: #374151;
+    }
+    
+    .documents-table tr:hover {
+        background: #f8f9fa;
+    }
+    
+    .doc-category {
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .doc-status {
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+    
+    .status-for-review { background: #fff3cd; color: #856404; }
+    .status-approved { background: #d4edda; color: #155724; }
+    .status-rejected { background: #f8d7da; color: #721c24; }
+    
+    .action-buttons {
+        display: flex;
+        gap: 5px;
+    }
+    
+    .btn-small {
+        padding: 4px 8px;
+        font-size: 0.8rem;
+        border-radius: 4px;
+        text-decoration: none;
+    }
+    
+    .btn-view { background: #007bff; color: white; }
+    .btn-approve { background: #28a745; color: white; }
+    .btn-reject { background: #dc3545; color: white; }
+    
+    .document-preview {
+        max-width: 800px;
+        margin: 0 auto;
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .pdf-viewer {
+        width: 100%;
+        height: 600px;
+        border: 1px solid #e6e9ee;
+        border-radius: 4px;
+    }
+    
+    .upload-form {
+        background: white;
+        padding: 25px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 20px;
+    }
+
+    /* Requisition Form Styles */
+    .requisition-form {
+        max-width: 100%;
+    }
+    
+    .form-section {
+        margin-bottom: 20px;
+    }
+    
+    .section-title {
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e6e9ee;
+    }
+    
+    .form-grid {
+        display: grid;
+        gap: 15px;
+    }
+    
+    .three-cols {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    
+    .four-cols {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    
+    .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .form-group label {
+        margin-bottom: 5px;
+        font-weight: 500;
+    }
+    
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    
+    .readonly {
+        background-color: #f5f5f5;
+        cursor: not-allowed;
+    }
+    
+    .required {
+        color: #e74c3c;
+    }
+    
+    .items-container {
+        margin-top: 15px;
+    }
+    
+    .item-box {
+        border: 1px solid #e6e9ee;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        background: #f9fafb;
+    }
+    
+    .supplier-dropdown {
+        position: relative;
+    }
+    
+    .supplier-search-results {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        max-height: 200px;
+        overflow-y: auto;
+        z-index: 1000;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .supplier-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    
+    .supplier-table th,
+    .supplier-table td {
+        padding: 8px;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .supplier-row:hover {
+        background-color: #f0f8ff;
+        cursor: pointer;
+    }
+    
+    .items-table-container {
+        margin-top: 10px;
+    }
+    
+    .items-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    
+    .items-table th,
+    .items-table td {
+        padding: 8px;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .items-table tr:hover {
+        background-color: #f0f8ff;
+    }
+    
+    .selected-item-details {
+        margin-top: 15px;
+        padding: 15px;
+        background: white;
+        border-radius: 6px;
+        border: 1px solid #e6e9ee;
+    }
+    
+    .remove-item {
+        color: #e74c3c;
+        text-decoration: none;
+        font-size: 14px;
+        margin-top: 10px;
+        display: inline-block;
+    }
+    
+    .add-item-btn {
+        margin-top: 15px;
+    }
+    
+    .total-estimated {
+        margin-top: 15px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 6px;
+        text-align: right;
+        font-size: 16px;
+    }
+
+    /* Modal Styles */
+    .modal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        background-color: rgba(0,0,0,0.4);
+    }
+    
+    .modal-content {
+        background-color: #fefefe;
+        margin: 5% auto;
+        padding: 0;
+        border-radius: 8px;
+        width: 80%;
+        max-width: 800px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .modal-header {
+        padding: 15px 20px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #e6e9ee;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .modal-header h2 {
+        margin: 0;
+    }
+    
+    .close {
+        color: #aaa;
+        font-size: 28px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    
+    .close:hover {
+        color: black;
+    }
+    
+    .modal-body {
+        padding: 20px;
+        max-height: 60vh;
+        overflow-y: auto;
+    }
+    
+    .modal-footer {
+        padding: 15px 20px;
+        background: #f8f9fa;
+        border-top: 1px solid #e6e9ee;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+    
+    .summary-section {
+        margin-bottom: 20px;
+    }
+    
+    .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+    
+    .summary-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .summary-items {
+        margin-top: 10px;
+    }
+    
+    .summary-item-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .summary-total {
+        text-align: right;
+        font-size: 18px;
+        padding: 15px 0;
+        border-top: 2px solid #e6e9ee;
+    }
+
+    @media (max-width:800px){
+      .req-row{grid-template-columns:1fr}
+      .sidebar{display:none}
+      .filter-grid { grid-template-columns: 1fr; }
+      .action-buttons { flex-direction: column; }
+      .form-grid.three-cols,
+      .form-grid.four-cols { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar (superadmin style) -->
+  <nav class="navbar">
+    <div class="navbar-container">
+      <h3><a class="navbar-brand" href="#">{% if employee %}
+            {{ employee.last_name }}, {{ employee.first_name }}
+          {% else %}
+            {% if user.is_authenticated %}
+              {{ user.last_name }}, {{ user.first_name }}
+            {% else %}
+              Guest
+            {% endif %}
+          {% endif %}</a></h3>
+      <div>
+        <a href="{% url 'home' %}" class="btn btn-logout">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main-container">
+    <!-- Sidebar (uses same classes as superadmin) -->
+    <nav class="sidebar">
+      <ul>
+        <h2><p class="muted">{{ role|default:"Unknown" }}</p></h2>
+        <br>
+        <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-home" style="width:18px;"></i> Dashboard</a></li>
+        <li><a href="#" data-page="create-requisition"><i class="fas fa-file-alt" style="width:18px;"></i> Create Requisition</a></li>
+        <li><a href="#" data-page="my-requests"><i class="fas fa-list" style="width:18px;"></i> My Requests</a></li>
+        <li><a href="#" data-page="document-tracking"><i class="fas fa-file-pdf" style="width:18px;"></i> Document Tracking</a></li>
+        {% if employee.role in 'Admin,SuperAdmin' %}
+        <li><a href="#" data-page="document-approval"><i class="fas fa-check-circle" style="width:18px;"></i> Approve Documents</a></li>
+        {% endif %}
+        <li><a href="#" data-page="document-upload"><i class="fas fa-upload" style="width:18px;"></i> Upload Document</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+
+      <!-- Dashboard -->
+      <section id="dashboard" class="page active">
+        <h1>System Overview</h1>
+        <p class="lead">Create and track your requisitions</p>
+
+        <div class="dashboard-stats">
+          <div class="card">
+            <div class="stat-label">Total Requests</div>
+            <div class="stat-value">{{ total_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value">{{ pending_requests|default:0 }}</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">Approved</div>
+            <div class="stat-value">{{ approved_requests|default:0 }}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h5>Quick Actions</h5>
+          <a href="#" class="btn btn-primary" data-page="create-requisition">Create Requisition</a>
+          <a href="#" class="btn btn-secondary" data-page="my-requests">My Requests</a>
+        </div>
+
+        <div class="dashboard-panels">
+          <div class="recent_activities" style="flex:1">
+            <h5>Recent Requisitions</h5>
+            <div class="list" style="margin-top:12px">
+              {% if requisitions and requisitions|length > 0 %}
+                {% for req in requisitions %}
+                  <div class="list-item">
+                    <div>
+                      <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.title|default:'No title' }}</div>
+                      <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                    </div>
+                    <div>
+                      <a class="btn" href="#">Details</a></div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <div class="empty">No recent requisitions found.</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="user_role_distribution" style="width:360px">
+            <h5>Branch Inventory Snapshot</h5>
+            <div style="margin-top:12px">
+              {% if inventory and inventory|length > 0 %}
+                <table style="width:100%;border-collapse:collapse">
+                  <thead>
+                    <tr><th style="text-align:left">Item</th><th style="text-align:right">Qty</th></tr>
+                  </thead>
+                  <tbody>
+                    {% for inv in inventory|slice:":6" %}
+                      <tr>
+                        <td style="padding:6px 0">{{ inv.item.item_name }}</td>
+                        <td style="padding:6px 0;text-align:right">{{ inv.quantity }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              {% else %}
+                <div class="muted">No inventory data available for this branch.</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Create Requisition Page -->
+      <section id="create-requisition" class="page">
+        <div class="page-header">
+          <h1><i class="fas fa-file-alt"></i> Create Requisition</h1>
+          <p class="muted">Fill in the requisition details below and submit for approval.</p>
+        </div>
+
+        <form method="POST" action="{% url 'create_requisition' %}" id="requisitionForm" class="requisition-form">
+          {% csrf_token %}
+          <input type="hidden" name="branch_id" value="{{ branch_id }}">
+          <input type="hidden" name="requested_by" value="{{ employee.employee_id }}">
+
+          <!-- Requester Information -->
+          <div class="card form-section">
+            <h3 class="section-title">Requester Information</h3>
+            <div class="form-grid three-cols">
+              <div class="form-group">
+                <label>Requester Name</label>
+                <input type="text" name="requester_name" value="{% if employee %}{{ employee.first_name }} {{ employee.last_name }}{% else %}{{ user.username }}{% endif %}" readonly class="readonly">
+              </div>
+              
+              <div class="form-group">
+                <label>Department/Branch</label>
+                <input type="text" name="department_branch" value="{% if employee %}{{ employee.branch.name }}{% else %}—{% endif %}" readonly class="readonly">
+              </div>
+              
+              <div class="form-group">
+                <label>Date Requested</label>
+                <input type="text" name="date_requested" id="date-requested" readonly class="readonly">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Priority Level</label>
+              <select name="priority_level" required>
+                <option value="">Select priority level</option>
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Requisition Details -->
+          <div class="card form-section">
+            <h3 class="section-title">Requisition Details</h3>
+            <div class="form-group">
+              <label>Requisition Title <span class="required">*</span></label>
+              <input type="text" name="title" id="requisition-title" placeholder="Enter requisition title" required>
+            </div>
+
+            <div class="form-group">
+              <label>Requisition Description/Purpose <span class="required">*</span></label>
+              <textarea name="description" id="requisition-description" placeholder="Describe the purpose of this requisition" required></textarea>
+            </div>
+
+            <div class="form-group">
+              <label>Date Needed <span class="required">*</span></label>
+              <input type="date" name="needed_by" required>
+            </div>
+
+            <div class="form-group">
+              <label>Requisition Type <span class="required">*</span></label>
+              <select name="type" required>
+                <option value="">Select Type</option>
+                <option value="IN">IN (Stock In)</option>
+                <option value="OUT">OUT (Stock Out)</option>
+              </select>
+            </div>
+
+          </div>
+
+          <!-- Requested Items -->
+          <div class="card form-section">
+            <h3 class="section-title">Requested Items</h3>
+            <div id="reqItems" class="items-container">
+              <div class="item-box">
+                <div class="form-grid four-cols">
+                  <div class="form-group">
+                    <label>Supplier <span class="required">*</span></label>
+                    <div class="supplier-dropdown">
+                      <input type="text" placeholder="Search supplier..." class="supplier-search" autocomplete="off" />
+                      <input type="hidden" name="supplier_id[]" class="supplier-id-hidden" required />
+                      <div class="supplier-search-results" style="display:none;">
+                        <table class="supplier-table">
+                          <thead>
+                            <tr><th style="text-align:left">Supplier</th><th style="text-align:left">Contact</th><th style="text-align:left">Email</th></tr>
+                          </thead>
+                          <tbody>
+                            {% for supplier in suppliers %}
+                            <tr class="supplier-row"
+                                data-id="{{ supplier.supplier_id }}"
+                                data-name="{{ supplier.name|escapejs }}"
+                                data-contact="{{ supplier.contact_person|default:''|escapejs }}"
+                                data-email="{{ supplier.email|default:''|escapejs }}">
+                              <td>{{ supplier.name }}</td>
+                              <td>{{ supplier.contact_person }}</td>
+                              <td>{{ supplier.email }}</td>
+                            </tr>
+                            {% endfor %}
+                          </tbody>
+                        </table>
+                        <div class="supplier-no-results" style="display:none;padding:10px;color:#666;">No suppliers found.</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Item Selection Area -->
+                  <div class="form-group" style="grid-column: span 3;">
+                    <label>Available Items</label>
+                    <div class="items-table-container" style="display: none;">
+                      <div class="items-search" style="margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                        <div style="display: flex; align-items: center;">
+                          <input type="text" placeholder="Search items..." class="items-search-input" style="width: 200px; padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
+                          <button type="button" class="btn small filter-items-btn" style="margin-left: 8px;">Search</button>
+                        </div>
+                        <button type="button" class="btn primary add-another-item-btn" style="display: none;">
+                          + Add Another Item
+                        </button>
+                      </div>
+                      <div class="items-table-wrapper" style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px;">
+                        <table class="items-table" style="width: 100%; border-collapse: collapse;">
+                          <thead style="background: #f7f9fb; position: sticky; top: 0;">
+                            <tr>
+                              <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Item Name</th>
+                              <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Category</th>
+                              <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: left;">Unit</th>
+                              <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: right;">Unit Cost</th>
+                              <th style="padding: 8px; border-bottom: 1px solid #e0e0e0; text-align: center;">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody class="items-table-body">
+                            <!-- Items will be populated here -->
+                          </tbody>
+                        </table>
+                        <div class="items-no-results" style="padding: 20px; text-align: center; color: #666; display: none;">
+                          No items available for this supplier.
+                        </div>
+                      </div>
+                    </div>
+                    <div class="items-not-selected" style="padding: 10px; text-align: center; color: #666;">
+                      Please select a supplier first to view available items.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Selected Item Details -->
+                <div class="selected-item-details" style="display: none;">
+                  <div class="selected-item-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h4 style="margin: 0;">Selected Item Details</h4>
+                    <div>
+                      <button type="button" class="btn small change-item-btn" style="margin-right: 8px;">Change Item</button>
+                      <button type="button" class="btn primary add-another-from-supplier-btn">+ Add Another Item</button>
+                    </div>
+                  </div>
+                  
+                  <div class="form-grid four-cols">
+                    <div class="form-group">
+                      <label>Selected Item <span class="required">*</span></label>
+                      <input type="text" class="item-input readonly" readonly>
+                      <input type="hidden" name="item_id[]" class="item-id-hidden">
+                    </div>
+
+                    <div class="form-group">
+                      <label>Category</label>
+                      <input type="text" class="category-input readonly" readonly>
+                      <input type="hidden" name="category[]" class="category-hidden">
+                    </div>
+
+                    <div class="form-group">
+                      <label>Quantity <span class="required">*</span></label>
+                      <input type="number" name="quantity[]" min="1" value="1" class="quantity-input" required>
+                    </div>
+
+                    <div class="form-group">
+                      <label>Unit of Measurement</label>
+                      <input type="text" class="unit-input readonly" readonly>
+                      <input type="hidden" name="unit[]" class="unit-hidden">
+                    </div>
+                  </div>
+
+                  <div class="form-grid three-cols">
+                    <div class="form-group">
+                      <label>Estimated Unit Cost ($)</label>
+                      <input type="number" name="unit_cost[]" value="0" step="0.01" class="unit-cost-input readonly" readonly>
+                    </div>
+
+                    <div class="form-group">
+                      <label>Total Cost ($)</label>
+                      <input type="text" name="total_cost[]" class="readonly total-cost" readonly value="0.00">
+                    </div>
+
+                    <div class="form-group">
+                      <label>&nbsp;</label>
+                      <!-- Buttons moved to header -->
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Item Description/Purpose</label>
+                    <textarea name="specifications[]" placeholder="Why do you need this specific item?"></textarea>
+                  </div>
+                </div>
+
+                <a href="#" class="remove-item">Remove Item</a>
+              </div>
+            </div>
+
+            <div class="add-item-btn">
+              <button id="addItem" type="button" class="btn small">+ Add New Item Box</button>
+            </div>
+
+            <div class="total-estimated">
+              <strong>Total Estimated Cost:</strong> <span id="grandTotal">$0.00</span>
+            </div>
+          </div>
+
+          <!-- Hidden fields for compatibility -->
+          <input type="hidden" name="justification" value="">
+          <input type="hidden" name="notes" value="">
+
+          <div class="form-actions">
+            <button type="button" class="btn secondary">Save as Draft</button>
+            <button type="submit" class="btn primary">Submit Requisition</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- My Requests Page -->
+      <section id="my-requests" class="page">
+        <h1>My Requests</h1>
+        <p class="muted">All requisitions you submitted.</p>
+
+        <div class="card">
+          <div class="list">
+            {% if my_requisitions and my_requisitions|length > 0 %}
+              {% for req in my_requisitions %}
+                <div class="list-item">
+                  <div>
+                    <div style="font-weight:700">Req #{{ req.requisition_id }} — {{ req.title|default:'No title' }}</div>
+                    <div class="item-meta">Created: {{ req.created_at|date:'Y-m-d H:i' }} • Status: <span class="status {{ req.status|lower }}">{{ req.status }}</span></div>
+                  </div>
+                  <div>
+                    <a class="btn" href="#">Details</a>
+                  </div>
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty">You have not submitted any requisitions yet.</div>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+
+      <!-- Document Tracking Page -->
+      <section id="document-tracking" class="page">
+        <div class="page-header">
+          <h1><i class="fas fa-file-pdf"></i> Document Tracking</h1>
+          <p class="muted">Search and track all documents in the system</p>
+        </div>
+
+        <!-- Search and Filters -->
+        <div class="search-filters">
+          <form id="documentSearchForm" method="GET">
+            <div class="filter-grid">
+              <div class="form-group">
+                <label for="searchQuery">Search Documents</label>
+                <input type="text" id="searchQuery" name="q" class="form-control" placeholder="Search by name or location..." value="{{ request.GET.q }}">
+              </div>
+              
+              <div class="form-group">
+                <label for="categoryFilter">Category</label>
+                <select id="categoryFilter" name="category" class="form-control">
+                  <option value="">All Categories</option>
+                  {% for value, label in category_choices %}
+                  <option value="{{ value }}" {% if request.GET.category == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              
+              <div class="form-group">
+                <label for="startDate">From Date</label>
+                <input type="date" id="startDate" name="start_date" class="form-control" value="{{ request.GET.start_date }}">
+              </div>
+              
+              <div class="form-group">
+                <label for="endDate">To Date</label>
+                <input type="date" id="endDate" name="end_date" class="form-control" value="{{ request.GET.end_date }}">
+              </div>
+              
+              <div class="form-group">
+                <button type="submit" class="btn btn-primary" style="width: 100%">
+                  <i class="fas fa-search"></i> Search
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Documents Table -->
+        <div class="card">
+          <div class="table-responsive">
+            <table class="documents-table">
+              <thead>
+                <tr>
+                  <th>Document Name</th>
+                  <th>Category</th>
+                  <th>Date</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th>Uploaded By</th>
+                  <th>Upload Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="documentsTableBody">
+                {% for document in documents %}
+                <tr>
+                  <td>
+                    <strong>{{ document.doc_name }}</strong>
+                    {% if document.doc_file %}
+                    <br><small class="muted">{{ document.doc_file.name|slice:"-4:"|upper }} File</small>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="doc-category" style="background: #e9ecef; color: #495057;">
+                      {{ document.doc_category }}
+                    </span>
+                  </td>
+                  <td>{{ document.doc_date|date:"M d, Y" }}</td>
+                  <td>{{ document.doc_location|default:"-" }}</td>
+                  <td>
+                    <span class="doc-status status-{{ document.doc_status|lower|slugify }}">
+                      {{ document.doc_status }}
+                    </span>
+                  </td>
+                  <td>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</td>
+                  <td>{{ document.uploaded_at|date:"M d, Y H:i" }}</td>
+                  <td>
+                    <div class="action-buttons">
+                      <a href="#" class="btn-small btn-view" data-document-id="{{ document.pk }}" onclick="viewDocument('{{ document.pk }}')">
+                        <i class="fas fa-eye"></i> View
+                      </a>
+                      {% if document.doc_file %}
+                      <a href="{% url 'serve_pdf' document.pk %}" class="btn-small btn-view" target="_blank">
+                        <i class="fas fa-download"></i> PDF
+                      </a>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8" class="text-center py-4">
+                    <div class="empty">
+                      <i class="fas fa-file-alt fa-2x mb-3"></i>
+                      <p>No documents found matching your criteria.</p>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Document View Page -->
+      <section id="document-view" class="page">
+        <div class="page-header">
+          <h1><i class="fas fa-file-pdf"></i> Document Details</h1>
+          <p class="muted">View document information and preview</p>
+        </div>
+
+        <div class="document-preview">
+          <div id="documentViewContent">
+            <!-- Document details will be loaded here via JavaScript -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Document Upload Page -->
+      <section id="document-upload" class="page">
+        <div class="page-header">
+          <h1><i class="fas fa-upload"></i> Upload Document</h1>
+          <p class="muted">Upload a new document for tracking and approval</p>
+        </div>
+
+        <div class="upload-form">
+          <form method="POST" action="{% url 'staff_dashboard' %}" enctype="multipart/form-data" id="documentUploadForm">
+            {% csrf_token %}
+            
+            <div class="form-grid three-cols">
+              <div class="form-group">
+                <label for="doc_category">Category <span class="required">*</span></label>
+                <select id="doc_category" name="doc_category" class="form-control" required>
+                  <option value="">Select Category</option>
+                  {% for value, label in category_choices %}
+                  <option value="{{ value }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              
+              <div class="form-group">
+                <label for="doc_date">Document Date <span class="required">*</span></label>
+                <input type="date" id="doc_date" name="doc_date" class="form-control" required value="{% now 'Y-m-d' %}">
+              </div>
+              
+              <div class="form-group">
+                <label for="doc_access">Access Level</label>
+                <select id="doc_access" name="doc_access" class="form-control">
+                  <option value="">Select Access Level</option>
+                  {% for access in access_choices %}
+                  <option value="{{ access.access_id }}">{{ access.access_name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            
+            <div class="form-group">
+              <label for="doc_location">Location/Description</label>
+              <input type="text" id="doc_location" name="doc_location" class="form-control" placeholder="Enter document location or description">
+            </div>
+            
+            <div class="form-group">
+              <label for="file">Select File <span class="required">*</span></label>
+              <input type="file" id="file" name="file" class="form-control" accept=".pdf,.doc,.docx,.txt" required>
+              <small class="muted">Supported formats: PDF, DOC, DOCX, TXT (Max: 10MB)</small>
+            </div>
+            
+            <div class="form-actions">
+              <button type="button" class="btn secondary" onclick="showPage('document-tracking')">Cancel</button>
+              <button type="submit" class="btn primary">
+                <i class="fas fa-upload"></i> Upload Document
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Document Approval Page (Admin Only) -->
+      {% if employee.role in 'Admin,SuperAdmin' %}
+      <section id="document-approval" class="page">
+        <div class="page-header">
+          <h1><i class="fas fa-check-circle"></i> Document Approval</h1>
+          <p class="muted">Review and approve pending documents</p>
+        </div>
+
+        <div class="card">
+          <div class="table-responsive">
+            <table class="documents-table">
+              <thead>
+                <tr>
+                  <th>Document Name</th>
+                  <th>Category</th>
+                  <th>Date</th>
+                  <th>Uploaded By</th>
+                  <th>Upload Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for document in pending_documents %}
+                <tr>
+                  <td>
+                    <strong>{{ document.doc_name }}</strong>
+                    {% if document.doc_file %}
+                    <br><small class="muted">{{ document.doc_file.name }}</small>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="doc-category" style="background: #fff3cd; color: #856404;">
+                      {{ document.doc_category }}
+                    </span>
+                  </td>
+                  <td>{{ document.doc_date|date:"M d, Y" }}</td>
+                  <td>{{ document.uploaded_by.get_full_name|default:document.uploaded_by.username }}</td>
+                  <td>{{ document.uploaded_at|date:"M d, Y H:i" }}</td>
+                  <td>
+                    <div class="action-buttons">
+                      <a href="#" class="btn-small btn-view" onclick="viewDocument('{{ document.pk }}')">
+                        <i class="fas fa-eye"></i> Review
+                      </a>
+                      <a href="#" class="btn-small btn-approve" onclick="approveDocument('{{ document.pk }}')">
+                        <i class="fas fa-check"></i> Approve
+                      </a>
+                      <a href="#" class="btn-small btn-reject" onclick="rejectDocument('{{ document.pk }}')">
+                        <i class="fas fa-times"></i> Reject
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-4">
+                    <div class="empty">
+                      <i class="fas fa-check-circle fa-2x mb-3"></i>
+                      <p>No documents pending approval.</p>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      {% endif %}
+
+    </main>
+  </div>
+
+  <!-- Summary Modal -->
+  <div id="summaryModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Requisition Summary</h2>
+        <span class="close">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div class="summary-section">
+          <h3>Requisition Information</h3>
+          <div class="summary-grid">
+            <div class="summary-item">
+              <strong>Requested By:</strong>
+              <span id="summary-requester"></span>
+            </div>
+            <div class="summary-item">
+              <strong>Status:</strong>
+              <span id="summary-status">Pending</span>
+            </div>
+            <div class="summary-item">
+              <strong>Date Requested:</strong>
+              <span id="summary-date-requested"></span>
+            </div>
+            <div class="summary-item">
+              <strong>Priority Level:</strong>
+              <span id="summary-priority"></span>
+            </div>
+            <div class="summary-item">
+              <strong>Requisition Type:</strong>
+              <span id="summary-type"></span>
+            </div>
+            <div class="summary-item">
+              <strong>Requisition Title:</strong>
+              <span id="summary-title"></span>
+            </div>
+            <div class="summary-item">
+              <strong>Date Needed:</strong>
+              <span id="summary-date-needed"></span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="summary-section">
+          <h3>Requested Items</h3>
+          <div id="summary-items" class="summary-items">
+            <!-- Items will be populated here -->
+          </div>
+        </div>
+        
+        <div class="summary-section">
+          <div class="summary-total">
+            <strong>Total Estimated Cost:</strong> <span id="summary-total-cost">$0.00</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn secondary" id="editRequisition">Edit Requisition</button>
+        <button type="button" class="btn primary" id="confirmSubmit">Confirm Submission</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Include your existing scripts and JSON data -->
+  {% if supplier_items %}
+  {{ supplier_items|json_script:"supplier_items_json" }}
+  {% else %}
+  <script id="supplier_items_json" type="application/json">[]</script>
+  {% endif %}
+
+  <script src="{% static 'main/superadmin.js' %}"></script>
+  <script src="{% static 'main/staff.js' %}"></script>
+  
+  <script>
+    // Enhanced page switching with document tracking
+    document.querySelectorAll('[data-page]').forEach(function(el){
+      el.addEventListener('click', function(e){
+        e.preventDefault();
+        var page = el.getAttribute('data-page');
+        
+        // set active on sidebar links
+        document.querySelectorAll('[data-page]').forEach(function(a){ a.classList.remove('active'); });
+        el.classList.add('active');
+        
+        // hide pages
+        document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+        var target = document.getElementById(page);
+        if(target) target.classList.add('active');
+        
+        // scroll to top of content
+        window.scrollTo(0,0);
+        
+        // Load document data if needed
+        if (page === 'document-tracking') {
+          loadDocumentTracking();
+        }
+      });
+    });
+
+    // Document tracking functions
+    function showPage(pageName) {
+      document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
+      document.getElementById(pageName).classList.add('active');
+      
+      document.querySelectorAll('[data-page]').forEach(function(a){ 
+        a.classList.remove('active'); 
+        if (a.getAttribute('data-page') === pageName) {
+          a.classList.add('active');
+        }
+      });
+    }
+
+    function viewDocument(documentId) {
+      // Load document details via AJAX or redirect to view page
+      window.open("{% url 'document_view' 0 %}".replace('0', documentId), '_blank');
+    }
+
+    function loadDocumentTracking() {
+      // This function can be used to refresh the document table via AJAX
+      console.log('Loading document tracking data...');
+    }
+
+    // Handle document upload form submission
+    document.getElementById('documentUploadForm')?.addEventListener('submit', function(e) {
+      // Basic validation can be added here
+      const fileInput = document.getElementById('file');
+      if (fileInput.files.length === 0) {
+        e.preventDefault();
+        alert('Please select a file to upload.');
+        return;
+      }
+      
+      // Show loading state
+      const submitBtn = this.querySelector('button[type="submit"]');
+      submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+      submitBtn.disabled = true;
+    });
+
+    // Admin functions
+    function approveDocument(documentId) {
+      if (confirm('Are you sure you want to approve this document?')) {
+        // Implement approval logic
+        console.log('Approving document:', documentId);
+        // You would typically make an AJAX call here
+        alert('Document approved successfully!');
+        location.reload();
+      }
+    }
+
+    function rejectDocument(documentId) {
+      if (confirm('Are you sure you want to reject this document?')) {
+        // Implement rejection logic
+        console.log('Rejecting document:', documentId);
+        // You would typically make an AJAX call here
+        alert('Document rejected successfully!');
+        location.reload();
+      }
+    }
+
+    // Initialize date field for document upload
+    document.addEventListener('DOMContentLoaded', function() {
+      // Set today's date in the date requested field for requisitions
+      var today = new Date();
+      var dateStr = today.getFullYear() + '-' + 
+                    String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+                    String(today.getDate()).padStart(2, '0');
+      var dateField = document.getElementById('date-requested');
+      if(dateField) dateField.value = dateStr + ' ' + today.toLocaleTimeString();
+      
+      // Set today's date as default for document upload
+      var docDateField = document.getElementById('doc_date');
+      if(docDateField) docDateField.value = dateStr;
+    });
+
+    // Modal functionality
+    const modal = document.getElementById('summaryModal');
+    const closeBtn = document.querySelector('.close');
+    const editBtn = document.getElementById('editRequisition');
+    const confirmBtn = document.getElementById('confirmSubmit');
+
+    // Close modal when clicking X
+    closeBtn?.addEventListener('click', function() {
+      modal.style.display = 'none';
+    });
+
+    // Close modal when clicking outside
+    window.addEventListener('click', function(event) {
+      if (event.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+
+    // Edit requisition button
+    editBtn?.addEventListener('click', function() {
+      modal.style.display = 'none';
+    });
+
+    // Confirm submission button
+    confirmBtn?.addEventListener('click', function() {
+      document.getElementById('requisitionForm').submit();
+    });
+
+    // Requisition form submission
+    document.getElementById('requisitionForm')?.addEventListener('submit', function(e) {
+      e.preventDefault();
+      
+      // Gather form data for summary
+      const formData = new FormData(this);
+      
+      // Populate summary modal
+      document.getElementById('summary-requester').textContent = formData.get('requester_name');
+      document.getElementById('summary-priority').textContent = formData.get('priority_level');
+      document.getElementById('summary-title').textContent = formData.get('remarks');
+      document.getElementById('summary-date-requested').textContent = formData.get('date_requested');
+      document.getElementById('summary-date-needed').textContent = formData.get('needed_by');
+
+      document.getElementById('summary-type').textContent = formData.get('type') || '-';
+      
+      // Calculate and display total
+      let totalCost = 0;
+      const quantities = formData.getAll('quantity[]');
+      const unitCosts = formData.getAll('unit_cost[]');
+      
+      for (let i = 0; i < quantities.length; i++) {
+        const qty = parseFloat(quantities[i]) || 0;
+        const cost = parseFloat(unitCosts[i]) || 0;
+        totalCost += qty * cost;
+      }
+      
+      document.getElementById('summary-total-cost').textContent = '$' + totalCost.toFixed(2);
+      
+      // Show modal
+      modal.style.display = 'block';
+    });
+  </script>
+</body>
+</html>
