@@ -292,7 +292,6 @@
                                         <span class="status {{ req.status|lower }}">{{ req.status }}</span>
                                     </td>
                                     <td>{{ req.created_at|date:"M d, Y" }}</td>
-                                    <!-- In your requisitions table in manager.html -->
                                     <td>
                                         <div class="action-buttons">
                                             <button class="btn-icon view-btn" title="View Details" data-requisition-id="{{ req.requisition_id }}">
@@ -325,7 +324,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="8" class="empty-table">No requisitions found.</td>
+                                    <td colspan="9" class="empty-table">No requisitions found.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -448,6 +447,11 @@
                         <div class="summary-item">
                             <strong>Date Needed:</strong>
                             <span id="detail-date-needed">-</span>
+                        </div>
+                        <!-- ADD THIS NEW LINE -->
+                        <div class="summary-item">
+                            <strong>Requisition Type:</strong>
+                            <span id="detail-type">-</span>
                         </div>
                         <div class="summary-item">
                             <strong>Status:</strong>

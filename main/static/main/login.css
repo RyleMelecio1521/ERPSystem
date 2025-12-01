@@ -116,7 +116,7 @@ button:focus,input:focus{outline:3px solid rgba(47,111,235,0.12);outline-offset:
 	padding:6px;
 }
 .login-illustration img{
-	width:100%;
+	width:120%;
 	height:auto;
 	border-radius:8px;
 	object-fit:cover;

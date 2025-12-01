@@ -31,15 +31,21 @@ def approve_requisition(request, requisition_id):
                 requisition.save()
 
                 # Create Purchase Order
-                for supplier_item in requisition.items.all():
-                    po = PurchaseOrder.objects.create(
-                        requisition=requisition,
-                        branch=requisition.branch,
-                        supplier=supplier_item.item.suppliers.first(),  # or use logic to select supplier
-                        total_amount=requisition.calculated_total,
-                        created_by=manager
-                    )
-                    # Optional: send email, generate PDF, etc.
+                for req_item in requisition.items.all():
+                    supplier_item = SupplierItem.objects.filter(
+                        item=req_item.item, 
+                        is_active=True
+                    ).first()
+                    
+                    if supplier_item:
+                        po = PurchaseOrder.objects.create(
+                            requisition=requisition,
+                            branch=requisition.branch,
+                            supplier=supplier_item.supplier,
+                            total_amount=requisition.total_cost,
+                            created_by=manager
+                        )
+                        # Optional: send email, generate PDF, etc.
                 
                 messages.success(request, f'Requisition #{requisition_id} approved and PO created!')
 
@@ -50,6 +56,13 @@ def approve_requisition(request, requisition_id):
                 requisition.approved_at = timezone.now()
                 requisition.save()
                 messages.success(request, f'Requisition #{requisition_id} sent to SuperAdmin for approval!')
+            else:
+                # Default behavior for other types
+                requisition.status = 'Approved'
+                requisition.approved_by = manager
+                requisition.approved_at = timezone.now()
+                requisition.save()
+                messages.success(request, f'Requisition #{requisition_id} has been approved successfully!')
 
         except Employee.DoesNotExist:
             messages.error(request, 'Manager profile not found.')
@@ -341,11 +354,10 @@ def get_requisition_details(request, requisition_id):
         # Convert suppliers dict to list
         suppliers_list = list(suppliers_data.values())
         
-        # Serialize requisition - INCLUDE FULL EDIT HISTORY
         req_data = {
             'requisition_id': requisition.requisition_id,
             'title': requisition.title,
-            'type': requisition.get_type_display(),
+            'type': requisition.get_requisition_type_display(),  # This should work now
             'remarks': requisition.remarks,
             'created_at': requisition.created_at.strftime('%Y-%m-%d %H:%M'),
             'needed_by': requisition.needed_by.strftime('%Y-%m-%d') if requisition.needed_by else 'N/A',
@@ -357,7 +369,7 @@ def get_requisition_details(request, requisition_id):
             },
             'suppliers': suppliers_list,
             'total_cost': float(requisition.total_cost),
-
+            # Include edit history information
             'manager_notes': requisition.manager_notes,
             'edited_by_manager': {
                 'first_name': requisition.edited_by_manager.first_name,

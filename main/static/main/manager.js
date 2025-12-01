@@ -1,28 +1,42 @@
 // Manager Dashboard JavaScript
 document.addEventListener('DOMContentLoaded', function() {
+    // Initialize global flags
+    window.autoEnterEditMode = false;
+    
     // View Requisition Modal functionality
     const viewModal = document.getElementById('viewRequisitionModal');
-    const viewCloseBtn = viewModal.querySelector('.close');
-    
-    viewCloseBtn.addEventListener('click', function() {
-        viewModal.style.display = 'none';
-        resetEditMode();
-    });
-    
-    // Delete Requisition Modal functionality
     const deleteModal = document.getElementById('deleteRequisitionModal');
+    
+    if (!viewModal || !deleteModal) {
+        console.error('Modals not found!');
+        return;
+    }
+    
+    // Close buttons
+    const viewCloseBtn = viewModal.querySelector('.close');
     const deleteCloseBtn = deleteModal.querySelector('.close');
     const cancelDeleteBtn = document.getElementById('cancelDelete');
     
-    deleteCloseBtn.addEventListener('click', function() {
-        deleteModal.style.display = 'none';
-        resetDeleteForm();
-    });
+    if (viewCloseBtn) {
+        viewCloseBtn.addEventListener('click', function() {
+            viewModal.style.display = 'none';
+            resetEditMode();
+        });
+    }
     
-    cancelDeleteBtn.addEventListener('click', function() {
-        deleteModal.style.display = 'none';
-        resetDeleteForm();
-    });
+    if (deleteCloseBtn) {
+        deleteCloseBtn.addEventListener('click', function() {
+            deleteModal.style.display = 'none';
+            resetDeleteForm();
+        });
+    }
+    
+    if (cancelDeleteBtn) {
+        cancelDeleteBtn.addEventListener('click', function() {
+            deleteModal.style.display = 'none';
+            resetDeleteForm();
+        });
+    }
     
     // Close modals when clicking outside
     window.addEventListener('click', function(e) {
@@ -40,19 +54,23 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.view-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
             const requisitionId = this.getAttribute('data-requisition-id');
-            showRequisitionDetails(requisitionId);
+            if (requisitionId) {
+                window.autoEnterEditMode = false;
+                showRequisitionDetails(requisitionId);
+            }
         });
     });
     
-    // Edit requisition items - UPDATED
+    // Edit requisition items - from table
     document.querySelectorAll('.edit-btn').forEach(function(btn) {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
+            e.stopPropagation();
             const requisitionId = this.getAttribute('data-requisition-id');
-            
-            // Set flag first, then show details
-            window.autoEnterEditMode = true;
-            showRequisitionDetails(requisitionId);
+            if (requisitionId) {
+                window.autoEnterEditMode = true;
+                showRequisitionDetails(requisitionId);
+            }
         });
     });
         
@@ -60,193 +78,217 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.delete-btn').forEach(function(btn) {
         btn.addEventListener('click', function() {
             const requisitionId = this.getAttribute('data-requisition-id');
-            openDeleteModal(requisitionId);
+            if (requisitionId) {
+                openDeleteModal(requisitionId);
+            }
         });
     });
     
     // Handle delete form submission
     const deleteForm = document.getElementById('deleteRequisitionForm');
-    deleteForm.addEventListener('submit', function(e) {
-        const deletionReason = document.getElementById('deletion_reason').value.trim();
-        if (!deletionReason) {
-            e.preventDefault();
-            alert('Please provide a reason for deletion.');
-            return false;
-        }
-        return true;
-    });
+    if (deleteForm) {
+        deleteForm.addEventListener('submit', function(e) {
+            const deletionReason = document.getElementById('deletion_reason');
+            if (deletionReason && !deletionReason.value.trim()) {
+                e.preventDefault();
+                alert('Please provide a reason for deletion.');
+                return false;
+            }
+            return true;
+        });
+    }
 });
 
+// Global variables
 let currentRequisitionId = null;
 let originalItemsData = null;
+let currentSuppliersData = null;
 
 function showRequisitionDetails(requisitionId) {
+    if (!requisitionId) {
+        console.error('No requisition ID provided');
+        return;
+    }
+    
     currentRequisitionId = requisitionId;
     
-    // Fetch requisition details via AJAX
+    const modal = document.getElementById('viewRequisitionModal');
+    if (!modal) {
+        console.error('Modal not found!');
+        return;
+    }
+    
+    // Show loading state
+    modal.style.display = 'block';
+    
+    // Fetch requisition details
     fetch(`/dashboard/manager/requisition/details/${requisitionId}/`)
         .then(res => {
-            if (!res.ok) {
-                throw new Error('Network response was not ok');
-            }
+            if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
             return res.json();
         })
         .then(data => {
-            if (data.success) {
-                const req = data.requisition;
-                originalItemsData = JSON.parse(JSON.stringify(req.suppliers));
-                
-                // Populate header info
-                document.getElementById('detail-requester').textContent = 
-                    `${req.requested_by.first_name} ${req.requested_by.last_name}`;
-                document.getElementById('detail-date-requested').textContent = req.created_at;
-                document.getElementById('detail-priority').textContent = req.priority_level || 'N/A';
-                document.getElementById('detail-title').textContent = req.title || 'No title';
-                document.getElementById('detail-date-needed').textContent = req.needed_by || 'N/A';
-                document.getElementById('detail-type').textContent = requisition.type || 'N/A';
-
-                
-                const statusElement = document.getElementById('detail-status');
+            if (!data.success) {
+                throw new Error(data.message || 'Failed to load requisition details');
+            }
+            
+            const req = data.requisition;
+            
+            // Store data
+            originalItemsData = req.suppliers ? JSON.parse(JSON.stringify(req.suppliers)) : [];
+            currentSuppliersData = req.suppliers;
+            
+            // Populate header info
+            const setTextContent = (elementId, value) => {
+                const element = document.getElementById(elementId);
+                if (element) element.textContent = value || 'N/A';
+            };
+            
+            setTextContent('detail-requester', `${req.requested_by.first_name} ${req.requested_by.last_name}`);
+            setTextContent('detail-date-requested', req.created_at);
+            setTextContent('detail-priority', req.priority_level);
+            setTextContent('detail-title', req.title);
+            setTextContent('detail-date-needed', req.needed_by);
+            setTextContent('detail-type', req.type);
+            
+            // Status
+            const statusElement = document.getElementById('detail-status');
+            if (statusElement) {
                 statusElement.textContent = req.status;
                 statusElement.className = `status ${req.status.toLowerCase()}`;
-                
-                // Show/hide edit button based on status - ALLOW EDITING FOR BOTH PENDING AND EDITED
-                const editBtn = document.getElementById('editItemsBtn');
+            }
+            
+            // Edit button
+            const editBtn = document.getElementById('editItemsBtn');
+            if (editBtn) {
                 if (req.status === 'Pending' || req.status === 'Edited') {
-                    editBtn.style.display = 'block';
-                    editBtn.onclick = () => enableEditMode(req.suppliers);
-                    
-                    // Auto-enter edit mode if flag is set (from clicking edit button in table)
-                    if (window.autoEnterEditMode) {
-                        setTimeout(() => {
-                            enableEditMode(req.suppliers);
-                            window.autoEnterEditMode = false; // Reset flag
-                        }, 100);
-                    }
+                    editBtn.style.display = 'inline-block';
+                    editBtn.onclick = () => enableEditMode(currentSuppliersData);
                 } else {
                     editBtn.style.display = 'none';
                 }
+            }
+            
+            // Edit History Section
+            const editHistorySection = document.getElementById('editHistorySection');
+            const editHistoryContent = document.getElementById('editHistoryContent');
+            
+            if (req.edit_history && req.edit_history.length > 0) {
+                editHistorySection.style.display = 'block';
+                let historyHTML = '';
+                const reversedHistory = [...req.edit_history].reverse();
                 
-                // Show edit history if exists - ENHANCED VERSION
-                const editHistorySection = document.getElementById('editHistorySection');
-                const editHistoryContent = document.getElementById('editHistoryContent');
-                
-                if (req.edit_history && req.edit_history.length > 0) {
-                    editHistorySection.style.display = 'block';
+                reversedHistory.forEach((edit, index) => {
+                    const editNumber = req.edit_history.length - index;
+                    const editDate = new Date(edit.edited_at).toLocaleString();
                     
-                    let historyHTML = '';
-                    // Reverse to show most recent first
-                    const reversedHistory = [...req.edit_history].reverse();
-                    
-                    reversedHistory.forEach((edit, index) => {
-                        const editNumber = req.edit_history.length - index; // Show edit numbers correctly
-                        const editDate = new Date(edit.edited_at).toLocaleString();
-                        
-                        historyHTML += `
-                            <div class="edit-history-item" style="border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-bottom: 10px; background: #f9f9f9;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                    <strong style="color: #333;">Edit #${editNumber}</strong>
-                                    <small style="color: #666;">${editDate}</small>
-                                </div>
-                                <div style="margin-bottom: 8px;">
-                                    <strong>Edited by:</strong> ${edit.edited_by.name}
-                                </div>
-                                <div style="margin-bottom: 8px;">
-                                    <strong>Notes:</strong> ${edit.manager_notes || 'No notes provided'}
-                                </div>
-                                ${edit.changes && edit.changes.length > 0 ? `
+                    historyHTML += `
+                        <div class="edit-history-item">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <strong>Edit #${editNumber}</strong>
+                                <small>${editDate}</small>
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <strong>Edited by:</strong> ${edit.edited_by?.name || 'Unknown'}
+                            </div>
+                            <div style="margin-bottom: 8px;">
+                                <strong>Notes:</strong> ${edit.manager_notes || 'No notes provided'}
+                            </div>
+                            ${edit.changes && edit.changes.length > 0 ? `
                                 <div style="margin-bottom: 8px;">
                                     <strong>Changes:</strong>
                                     <ul style="margin: 5px 0; padding-left: 20px;">
                                         ${edit.changes.map(change => `
                                             <li>${change.item_name}: 
                                                 ${change.old_quantity} → ${change.new_quantity} units, 
-                                                $${change.old_unit_cost} → $${change.new_unit_cost}/unit
-                                                ($${parseFloat(change.old_total).toFixed(2)} → $${parseFloat(change.new_total).toFixed(2)})
+                                                $${parseFloat(change.old_unit_cost || 0).toFixed(2)} → $${parseFloat(change.new_unit_cost || 0).toFixed(2)}/unit
+                                                ($${parseFloat(change.old_total || 0).toFixed(2)} → $${parseFloat(change.new_total || 0).toFixed(2)})
                                             </li>
                                         `).join('')}
                                     </ul>
                                 </div>
-                                ` : '<div><strong>Changes:</strong> No quantity/cost changes</div>'}
-                                <div>
-                                    <strong>Total Cost:</strong> $${parseFloat(edit.old_total).toFixed(2)} → $${parseFloat(edit.new_total).toFixed(2)}
-                                </div>
+                            ` : '<div><strong>Changes:</strong> No quantity/cost changes</div>'}
+                            <div>
+                                <strong>Total Cost:</strong> $${parseFloat(edit.old_total || 0).toFixed(2)} → $${parseFloat(edit.new_total || 0).toFixed(2)}
                             </div>
-                        `;
-                    });
-                    
-                    editHistoryContent.innerHTML = historyHTML;
-                } else {
-                    editHistorySection.style.display = 'none';
-                }
+                        </div>
+                    `;
+                });
                 
-                // Populate items grouped by supplier
-                populateItems(req.suppliers, false);
-                
-                // Display overall total
-                document.getElementById('detail-total-cost').textContent = `$${parseFloat(req.total_cost).toFixed(2)}`;
-                
-                // Show modal
-                document.getElementById('viewRequisitionModal').style.display = 'block';
+                editHistoryContent.innerHTML = historyHTML;
             } else {
-                alert('Failed to load requisition details: ' + (data.message || 'Unknown error'));
+                editHistorySection.style.display = 'none';
             }
+            
+            // Populate items
+            if (req.suppliers && req.suppliers.length > 0) {
+                if (window.autoEnterEditMode === true && (req.status === 'Pending' || req.status === 'Edited')) {
+                    enableEditMode(req.suppliers);
+                } else {
+                    populateItems(req.suppliers, false);
+                }
+                window.autoEnterEditMode = false;
+            } else {
+                const itemsContainer = document.getElementById('detail-items');
+                if (itemsContainer) {
+                    itemsContainer.innerHTML = '<div class="empty">No items found in this requisition.</div>';
+                }
+            }
+            
+            // Total cost
+            setTextContent('detail-total-cost', `$${parseFloat(req.total_cost || 0).toFixed(2)}`);
+            
         })
         .catch(err => {
             console.error('Error fetching details:', err);
-            alert('Error loading requisition details. Check console for details.');
+            alert('Error loading requisition details: ' + err.message);
+            modal.style.display = 'none';
+            window.autoEnterEditMode = false;
         });
 }
 
 function populateItems(suppliers, isEditMode = false) {
     const itemsContainer = document.getElementById('detail-items');
+    if (!itemsContainer) {
+        console.error('detail-items container not found!');
+        return;
+    }
+    
     itemsContainer.innerHTML = '';
+    
+    if (!suppliers || suppliers.length === 0) {
+        itemsContainer.innerHTML = '<div class="empty">No items found.</div>';
+        return;
+    }
     
     let overallTotal = 0;
     
-    // Loop through each supplier
     suppliers.forEach((supplier, supplierIndex) => {
-        const supplierTotal = supplier.subtotal;
+        const supplierTotal = parseFloat(supplier.subtotal || 0);
         overallTotal += supplierTotal;
         
         // Create supplier section
         const supplierSection = document.createElement('div');
         supplierSection.className = 'supplier-section';
-        supplierSection.style.marginBottom = '20px';
-        supplierSection.style.border = '1px solid #000000ff';
-        supplierSection.style.borderRadius = '8px';
-        supplierSection.style.overflow = 'hidden';
         
         // Supplier header
         const supplierHeader = document.createElement('div');
         supplierHeader.className = 'supplier-header';
-        supplierHeader.style.background = '#f8fafc';
-        supplierHeader.style.padding = '12px 16px';
-        supplierHeader.style.borderBottom = '1px solid #000000ff';
-        supplierHeader.style.fontWeight = 'bold';
-        supplierHeader.style.display = 'flex';
-        supplierHeader.style.justifyContent = 'space-between';
-        supplierHeader.style.alignItems = 'center';
         supplierHeader.innerHTML = `
-            <span style="color: #000000ff;">Supplier: ${supplier.supplier_name}</span>
-            <span style="color: #059669;">Subtotal: $${parseFloat(supplierTotal).toFixed(2)}</span>
+            <span>Supplier: ${supplier.supplier_name || 'Unknown'}</span>
+            <span>Subtotal: $${parseFloat(supplierTotal).toFixed(2)}</span>
         `;
         supplierSection.appendChild(supplierHeader);
         
-        // Items table for this supplier
+        // Items table
         const itemsTable = document.createElement('div');
         
         // Header row
         const headerRow = document.createElement('div');
         headerRow.className = 'summary-item-row header';
         headerRow.style.display = 'grid';
-        headerRow.style.gridTemplateColumns = isEditMode ? '2fr 1fr 1fr 1fr 1fr 1fr 1fr' : '2fr 1fr 1fr 1fr 1fr 1fr 1fr';
-        headerRow.style.fontWeight = 'bold';
-        headerRow.style.padding = '12px 16px';
-        headerRow.style.borderBottom = '1px solid #e5e7eb';
-        headerRow.style.background = '#f1f5f9';
-        
-        let headerHTML = `
+        headerRow.style.gridTemplateColumns = isEditMode ? '2fr 1fr 1fr 1fr 1fr 1fr 1fr 0.5fr' : '2fr 1fr 1fr 1fr 1fr 1fr 1fr';
+        headerRow.innerHTML = `
             <div>Item Name</div>
             <div>Category</div>
             <div>Quantity</div>
@@ -254,63 +296,56 @@ function populateItems(suppliers, isEditMode = false) {
             <div>Total</div>
             <div>Stock On Hand</div>
             <div>Notes</div>
+            ${isEditMode ? '<div>Reset</div>' : ''}
         `;
-        if (isEditMode) {
-            headerHTML += '<div>Actions</div>';
-        }
-        headerRow.innerHTML = headerHTML;
         itemsTable.appendChild(headerRow);
         
-        // Add items for this supplier
+        // Items
         supplier.items.forEach((item, itemIndex) => {
             const itemRow = document.createElement('div');
             itemRow.className = 'summary-item-row';
             itemRow.style.display = 'grid';
-            itemRow.style.gridTemplateColumns = isEditMode ? '2fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr' : '2fr 1fr 1fr 1fr 1fr 1fr 1fr';
-            itemRow.style.padding = '12px 16px';
-            itemRow.style.borderBottom = '1px solid #f1f5f9';
-            itemRow.style.alignItems = 'center';
+            itemRow.style.gridTemplateColumns = isEditMode ? '2fr 1fr 1fr 1fr 1fr 1fr 1fr 0.5fr' : '2fr 1fr 1fr 1fr 1fr 1fr 1fr';
             
             const stockOnHand = item.stock_on_hand || 0;
-            const stockClass = stockOnHand < item.quantity ? 'stock-info low-stock' : 'stock-info';
+            const quantity = item.quantity || 0;
+            const unitCost = parseFloat(item.unit_cost || 0);
+            const itemTotal = parseFloat(item.item_total || (quantity * unitCost));
+            const stockClass = stockOnHand < quantity ? 'stock-info low-stock' : 'stock-info';
             
             let itemHTML = `
-                <div>${item.item_name}</div>
-                <div>${item.category}</div>
+                <div>${item.item_name || 'N/A'}</div>
+                <div>${item.category || item.item_category || 'N/A'}</div>
             `;
             
             if (isEditMode) {
                 itemHTML += `
-                    <div>
-                        <input type="number" class="edit-input quantity-input" 
-                               value="${item.quantity}" min="1" 
-                               data-supplier-index="${supplierIndex}" 
-                               data-item-index="${itemIndex}">
-                    </div>
-                    <div>
-                        <input type="number" class="edit-input cost-input" 
-                               value="${item.unit_cost}" min="0" step="0.01"
-                               data-supplier-index="${supplierIndex}" 
-                               data-item-index="${itemIndex}">
-                    </div>
+                    <div><input type="number" class="edit-input quantity-input" 
+                           value="${quantity}" min="1" 
+                           data-supplier-index="${supplierIndex}" 
+                           data-item-index="${itemIndex}"></div>
+                    <div><input type="number" class="edit-input cost-input" 
+                           value="${unitCost}" min="0" step="0.01"
+                           data-supplier-index="${supplierIndex}" 
+                           data-item-index="${itemIndex}"></div>
                 `;
             } else {
                 itemHTML += `
-                    <div>${item.quantity} ${item.unit}</div>
-                    <div>$${parseFloat(item.unit_cost).toFixed(2)}</div>
+                    <div>${quantity} ${item.unit || 'pcs'}</div>
+                    <div>$${unitCost.toFixed(2)}</div>
                 `;
             }
             
             itemHTML += `
-                <div>$${parseFloat(item.item_total).toFixed(2)}</div>
+                <div class="item-total">$${itemTotal.toFixed(2)}</div>
                 <div class="${stockClass}">${stockOnHand}</div>
-                <div style="font-size: 0.9rem; color: #6b7280;">${item.remarks || 'N/A'}</div>
+                <div>${item.remarks || item.notes || 'N/A'}</div>
             `;
             
             if (isEditMode) {
                 itemHTML += `
                     <div>
-                        <button class="edit-btn cancel" onclick="resetItem(${supplierIndex}, ${itemIndex})">
+                        <button class="btn-icon reset-btn" onclick="resetItem(${supplierIndex}, ${itemIndex})" title="Reset to original">
                             <i class="fas fa-undo"></i>
                         </button>
                     </div>
@@ -325,30 +360,43 @@ function populateItems(suppliers, isEditMode = false) {
                 const quantityInput = itemRow.querySelector('.quantity-input');
                 const costInput = itemRow.querySelector('.cost-input');
                 
-                quantityInput.addEventListener('input', updateItemTotal);
-                costInput.addEventListener('input', updateItemTotal);
+                if (quantityInput) quantityInput.addEventListener('input', updateItemTotal);
+                if (costInput) costInput.addEventListener('input', updateItemTotal);
             }
         });
         
         supplierSection.appendChild(itemsTable);
         itemsContainer.appendChild(supplierSection);
-        
-        // Add spacing between suppliers (except last one)
-        if (supplierIndex < suppliers.length - 1) {
-            const spacer = document.createElement('div');
-            spacer.style.height = '16px';
-            itemsContainer.appendChild(spacer);
-        }
     });
     
+    // Add edit actions if in edit mode
+    if (isEditMode) {
+        const editActions = document.createElement('div');
+        editActions.className = 'edit-actions';
+        editActions.innerHTML = `
+            <button class="btn btn-secondary" onclick="cancelEditMode()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveChanges()">Save Changes</button>
+        `;
+        itemsContainer.appendChild(editActions);
+    }
+    
     // Update overall total
-    document.getElementById('detail-total-cost').textContent = `$${parseFloat(overallTotal).toFixed(2)}`;
+    const totalCostElement = document.getElementById('detail-total-cost');
+    if (totalCostElement) {
+        totalCostElement.textContent = `$${parseFloat(overallTotal).toFixed(2)}`;
+    }
 }
 
 function enableEditMode(suppliers) {
-    console.log('Entering edit mode...'); // Debug log
+    if (!suppliers || suppliers.length === 0) {
+        if (currentSuppliersData) {
+            suppliers = currentSuppliersData;
+        } else {
+            alert('No items data available for editing.');
+            return;
+        }
+    }
     
-    // Populate items in edit mode (with input fields)
     populateItems(suppliers, true);
     
     // Show manager notes section
@@ -357,33 +405,30 @@ function enableEditMode(suppliers) {
         managerNotesSection.style.display = 'block';
     }
     
-    // Add save/cancel buttons if not already present
-    const itemsContainer = document.getElementById('detail-items');
-    const existingActions = itemsContainer.querySelector('.edit-actions');
-    
-    if (!existingActions) {
-        const editActions = document.createElement('div');
-        editActions.className = 'edit-actions';
-        editActions.innerHTML = `
-            <button class="edit-btn cancel" onclick="cancelEditMode()">Cancel</button>
-            <button class="edit-btn save" onclick="saveChanges()">Save Changes</button>
-        `;
-        itemsContainer.appendChild(editActions);
-    }
-    
     // Hide edit button
-    document.getElementById('editItemsBtn').style.display = 'none';
-    
-    console.log('Edit mode enabled'); // Debug log
+    const editBtn = document.getElementById('editItemsBtn');
+    if (editBtn) {
+        editBtn.style.display = 'none';
+    }
 }
 
 function cancelEditMode() {
     if (originalItemsData) {
         populateItems(originalItemsData, false);
-        document.getElementById('editItemsBtn').style.display = 'block';
-        // Hide manager notes section and clear notes
-        document.getElementById('managerNotesSection').style.display = 'none';
-        document.getElementById('manager_notes').value = '';
+        const editBtn = document.getElementById('editItemsBtn');
+        if (editBtn) {
+            editBtn.style.display = 'block';
+        }
+        
+        const managerNotesSection = document.getElementById('managerNotesSection');
+        if (managerNotesSection) {
+            managerNotesSection.style.display = 'none';
+        }
+        
+        const managerNotes = document.getElementById('manager_notes');
+        if (managerNotes) {
+            managerNotes.value = '';
+        }
     }
 }
 
@@ -393,10 +438,10 @@ function resetItem(supplierIndex, itemIndex) {
         const quantityInput = document.querySelector(`.quantity-input[data-supplier-index="${supplierIndex}"][data-item-index="${itemIndex}"]`);
         const costInput = document.querySelector(`.cost-input[data-supplier-index="${supplierIndex}"][data-item-index="${itemIndex}"]`);
         
-        if (quantityInput) quantityInput.value = originalItem.quantity;
-        if (costInput) costInput.value = originalItem.unit_cost;
+        if (quantityInput) quantityInput.value = originalItem.quantity || 0;
+        if (costInput) costInput.value = originalItem.unit_cost || 0;
         
-        updateItemTotal({ target: quantityInput });
+        updateItemTotal({ target: quantityInput || costInput });
     }
 }
 
@@ -413,14 +458,15 @@ function updateItemTotal(event) {
         const unitCost = parseFloat(costInput.value) || 0;
         const total = quantity * unitCost;
         
-        // Find the total cell and update it
+        // Update item total
         const itemRow = input.closest('.summary-item-row');
-        const totalCell = itemRow.querySelector('div:nth-child(5)');
-        if (totalCell) {
-            totalCell.textContent = `$${total.toFixed(2)}`;
+        if (itemRow) {
+            const totalCell = itemRow.querySelector('.item-total');
+            if (totalCell) {
+                totalCell.textContent = `$${total.toFixed(2)}`;
+            }
         }
         
-        // Update supplier subtotal and overall total
         updateTotals();
     }
 }
@@ -433,7 +479,7 @@ function updateTotals() {
         const itemRows = supplierSection.querySelectorAll('.summary-item-row:not(.header)');
         
         itemRows.forEach(row => {
-            const totalCell = row.querySelector('div:nth-child(5)');
+            const totalCell = row.querySelector('.item-total');
             if (totalCell) {
                 const totalText = totalCell.textContent.replace('$', '');
                 supplierTotal += parseFloat(totalText) || 0;
@@ -450,85 +496,97 @@ function updateTotals() {
     });
     
     // Update overall total
-    document.getElementById('detail-total-cost').textContent = `$${overallTotal.toFixed(2)}`;
+    const totalCostElement = document.getElementById('detail-total-cost');
+    if (totalCostElement) {
+        totalCostElement.textContent = `$${overallTotal.toFixed(2)}`;
+    }
 }
 
 function saveChanges() {
-    const managerNotes = document.getElementById('manager_notes').value.trim();
+    const managerNotesInput = document.getElementById('manager_notes');
+    const managerNotes = managerNotesInput ? managerNotesInput.value.trim() : '';
     
-    // Validate manager notes
     if (!managerNotes) {
-        alert('Please provide a reason for editing these items in the Manager Edit Notes field.');
-        document.getElementById('manager_notes').focus();
+        alert('Please provide a reason for editing these items.');
+        if (managerNotesInput) managerNotesInput.focus();
+        return;
+    }
+    
+    if (!currentRequisitionId) {
+        alert('No requisition selected.');
         return;
     }
     
     const updatedSuppliers = [];
     
-    document.querySelectorAll('.supplier-section').forEach((supplierSection, supplierIndex) => {
+    document.querySelectorAll('.supplier-section').forEach(supplierSection => {
         const supplierHeader = supplierSection.querySelector('.supplier-header span:first-child');
+        if (!supplierHeader) return;
+        
         const supplierName = supplierHeader.textContent.replace('Supplier: ', '');
-        
         const items = [];
-        const itemRows = supplierSection.querySelectorAll('.summary-item-row:not(.header)');
         
-        itemRows.forEach((row, itemIndex) => {
-            const itemName = row.querySelector('div:nth-child(1)').textContent;
-            const category = row.querySelector('div:nth-child(2)').textContent;
+        supplierSection.querySelectorAll('.summary-item-row:not(.header)').forEach(row => {
+            const itemNameCell = row.querySelector('div:nth-child(1)');
+            const categoryCell = row.querySelector('div:nth-child(2)');
             const quantityInput = row.querySelector('.quantity-input');
             const costInput = row.querySelector('.cost-input');
-            const stockOnHand = parseInt(row.querySelector('div:nth-child(6)').textContent) || 0;
-            const remarks = row.querySelector('div:nth-child(7)').textContent;
+            const stockOnHandCell = row.querySelector('div:nth-child(6)');
+            const remarksCell = row.querySelector('div:nth-child(7)');
             
-            const quantity = quantityInput ? parseFloat(quantityInput.value) : 0;
-            const unitCost = costInput ? parseFloat(costInput.value) : 0;
-            const itemTotal = quantity * unitCost;
+            if (!itemNameCell) return;
             
             items.push({
-                item_name: itemName,
-                category: category,
-                quantity: quantity,
-                unit_cost: unitCost,
-                item_total: itemTotal,
-                stock_on_hand: stockOnHand,
-                remarks: remarks,
+                item_name: itemNameCell.textContent || '',
+                category: categoryCell ? categoryCell.textContent : '',
+                quantity: quantityInput ? parseFloat(quantityInput.value) || 0 : 0,
+                unit_cost: costInput ? parseFloat(costInput.value) || 0 : 0,
+                item_total: (quantityInput ? parseFloat(quantityInput.value) || 0 : 0) * (costInput ? parseFloat(costInput.value) || 0 : 0),
+                stock_on_hand: stockOnHandCell ? parseInt(stockOnHandCell.textContent) || 0 : 0,
+                remarks: remarksCell ? remarksCell.textContent : '',
                 unit: 'pcs'
             });
         });
         
         const subtotalSpan = supplierSection.querySelector('.supplier-header span:last-child');
-        const subtotal = parseFloat(subtotalSpan.textContent.replace('Subtotal: $', '')) || 0;
+        const subtotalText = subtotalSpan ? subtotalSpan.textContent.replace('Subtotal: $', '') : '0';
         
         updatedSuppliers.push({
             supplier_name: supplierName,
             items: items,
-            subtotal: subtotal
+            subtotal: parseFloat(subtotalText) || 0
         });
     });
     
-    // Send updated data to server with manager notes
+    const postData = {
+        suppliers: updatedSuppliers,
+        manager_notes: managerNotes
+    };
+    
     fetch(`/dashboard/manager/requisition/update/${currentRequisitionId}/`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'X-CSRFToken': getCookie('csrftoken')
         },
-        body: JSON.stringify({
-            suppliers: updatedSuppliers,
-            manager_notes: managerNotes  // Include manager notes
-        })
+        body: JSON.stringify(postData)
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        return response.json();
+    })
     .then(data => {
         if (data.success) {
             alert('Requisition updated successfully!');
-            // Hide manager notes section and clear notes
-            document.getElementById('managerNotesSection').style.display = 'none';
-            document.getElementById('manager_notes').value = '';
-            // Refresh the details view
+            
+            const managerNotesSection = document.getElementById('managerNotesSection');
+            if (managerNotesSection) managerNotesSection.style.display = 'none';
+            
+            if (managerNotesInput) managerNotesInput.value = '';
+            
             showRequisitionDetails(currentRequisitionId);
         } else {
-            alert('Error updating requisition: ' + (data.message || 'Unknown error'));
+            alert('Error: ' + (data.message || 'Unknown error'));
         }
     })
     .catch(error => {
@@ -555,14 +613,20 @@ function getCookie(name) {
 function resetEditMode() {
     currentRequisitionId = null;
     originalItemsData = null;
-    document.getElementById('editItemsBtn').style.display = 'none';
-    // Hide and clear manager notes
-    document.getElementById('managerNotesSection').style.display = 'none';
-    document.getElementById('manager_notes').value = '';
-    // Hide edit history section
-    document.getElementById('editHistorySection').style.display = 'none';
-    // Reset auto-edit flag
+    currentSuppliersData = null;
     window.autoEnterEditMode = false;
+    
+    const editBtn = document.getElementById('editItemsBtn');
+    if (editBtn) editBtn.style.display = 'none';
+    
+    const managerNotesSection = document.getElementById('managerNotesSection');
+    if (managerNotesSection) managerNotesSection.style.display = 'none';
+    
+    const managerNotes = document.getElementById('manager_notes');
+    if (managerNotes) managerNotes.value = '';
+    
+    const editHistorySection = document.getElementById('editHistorySection');
+    if (editHistorySection) editHistorySection.style.display = 'none';
 }
 
 function openDeleteModal(requisitionId) {
@@ -570,16 +634,22 @@ function openDeleteModal(requisitionId) {
     const form = document.getElementById('deleteRequisitionForm');
     const reqIdSpan = document.getElementById('deleteReqId');
     
+    if (!modal || !form || !reqIdSpan) {
+        console.error('Delete modal elements not found');
+        return;
+    }
+    
     reqIdSpan.textContent = '#' + requisitionId;
     form.action = `/dashboard/manager/requisition/delete/${requisitionId}/`;
     modal.style.display = 'block';
     
-    // Focus on the reason textarea
     setTimeout(() => {
-        document.getElementById('deletion_reason').focus();
+        const deletionReason = document.getElementById('deletion_reason');
+        if (deletionReason) deletionReason.focus();
     }, 100);
 }
 
 function resetDeleteForm() {
-    document.getElementById('deletion_reason').value = '';
+    const deletionReason = document.getElementById('deletion_reason');
+    if (deletionReason) deletionReason.value = '';
 }
