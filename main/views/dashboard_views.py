@@ -7,6 +7,7 @@ from ..models import (
     StockOverrideRequest, PurchaseOrder, PurchaseOrderItem,
     PurchaseOrderPDF, DeliveryReceipt, POLog, ReceivingInspection, ReceivingInspectionItem
 )
+
 from django.contrib import messages
 from django.db import models
 from django.utils import timezone
@@ -1200,12 +1201,13 @@ def purchase_order_dashboard(request):
         print(f"DEBUG - PO Logs count: {po_logs.count()}")
         print(f"DEBUG - Purchase Orders count: {purchase_orders.count()}")
         print(f"DEBUG - Branch: {branch.name}")
-        
-        # Print log details for debugging
-        for po in po_logs:
+
+        # Print log details for debugging - FIXED VERSION
+        for log in po_logs:
+            # Access the related PurchaseOrder through the foreign key
+            po = log.purchase_order
             print(f"PO #{po.po_id} - Status: {po.status} - Logs: {po.logs.count()}")
-            for log in po.logs.all():
-                print(f"  - Log: {log.action} by {log.action_by} at {log.created_at}")
+            print(f"  - Log: {log.action} by {log.action_by} at {log.created_at}")
 
         # Suppliers (for create PO form)
         suppliers = Supplier.objects.filter(is_active=True)

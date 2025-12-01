@@ -357,7 +357,7 @@ def get_requisition_details(request, requisition_id):
             },
             'suppliers': suppliers_list,
             'total_cost': float(requisition.total_cost),
-            # Include edit history information
+
             'manager_notes': requisition.manager_notes,
             'edited_by_manager': {
                 'first_name': requisition.edited_by_manager.first_name,

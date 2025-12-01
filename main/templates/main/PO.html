@@ -267,70 +267,72 @@
 
                     <div class="list">
                         {% if po_logs and po_logs|length > 0 %}
-                            {% for po in po_logs %}
-                            <div class="list-item po-log-item" 
-                                data-status="{{ po.status|lower }}" 
-                                data-date="{{ po.created_at|date:'Y-m-d' }}">
-                                <div style="flex: 1;">
-                                    <div style="font-weight:700">PO #{{ po.po_id }} — {{ po.supplier.name }}</div>
-                                    <div class="item-meta">
-                                        Created: {{ po.created_at|date:'Y-m-d H:i' }} • 
-                                        Status: <span class="status {{ po.status|lower }}">{{ po.status }}</span> • 
-                                        By: {{ po.created_by.first_name }} {{ po.created_by.last_name }}
-                                    </div>
-                                    
-                                    <!-- Display PO Logs History -->
-                                    <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
-                                        <strong style="font-size: 12px;">Action History:</strong>
-                                        {% if po.logs.all %}
-                                            <div style="margin-top: 5px;">
-                                                {% for log in po.logs.all %}
-                                                <div style="font-size: 11px; color: #555; margin-bottom: 3px; padding-left: 10px; border-left: 2px solid #3498db;">
-                                                    <strong>{{ log.action }}</strong> 
-                                                    by {{ log.action_by.first_name }} {{ log.action_by.last_name }}
-                                                    on {{ log.created_at|date:'Y-m-d H:i' }}
-                                                    {% if log.description %}
-                                                        - {{ log.description }}
-                                                    {% endif %}
-                                                </div>
-                                                {% endfor %}
+                        {% for log in po_logs %}
+                        {% with po=log.purchase_order %}
+                        <div class="list-item po-log-item" 
+                            data-status="{{ po.status|lower }}" 
+                            data-date="{{ log.created_at|date:'Y-m-d' }}">
+                            <div style="flex: 1;">
+                                <div style="font-weight:700">PO #{{ po.po_id }} — {{ po.supplier.name }}</div>
+                                <div class="item-meta">
+                                    Created: {{ log.created_at|date:'Y-m-d H:i' }} • 
+                                    Status: <span class="status {{ po.status|lower }}">{{ po.status }}</span> • 
+                                    By: {{ log.action_by.first_name }} {{ log.action_by.last_name }}
+                                </div>
+                                
+                                <!-- Display PO Logs History -->
+                                <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px;">
+                                    <strong style="font-size: 12px;">Action History:</strong>
+                                    {% if po.logs.all %}
+                                        <div style="margin-top: 5px;">
+                                            {% for log_entry in po.logs.all %}
+                                            <div style="font-size: 11px; color: #555; margin-bottom: 3px; padding-left: 10px; border-left: 2px solid #3498db;">
+                                                <strong>{{ log_entry.action }}</strong> 
+                                                by {{ log_entry.action_by.first_name }} {{ log_entry.action_by.last_name }}
+                                                on {{ log_entry.created_at|date:'Y-m-d H:i' }}
+                                                {% if log_entry.description %}
+                                                    - {{ log_entry.description }}
+                                                {% endif %}
                                             </div>
-                                        {% else %}
-                                            <div style="font-size: 11px; color: #999; font-style: italic;">
-                                                No action history recorded
-                                            </div>
-                                        {% endif %}
-                                    </div>
-
-                                    <!-- Additional PO Details -->
-                                    {% if po.approved_by %}
-                                        <div class="item-meta">
-                                            Approved: {{ po.approved_at|date:'Y-m-d H:i' }} • 
-                                            By: {{ po.approved_by.first_name }} {{ po.approved_by.last_name }}
+                                            {% endfor %}
                                         </div>
-                                    {% endif %}
-                                    {% if po.expected_delivery_date %}
-                                        <div class="item-meta">
-                                            Expected Delivery: {{ po.expected_delivery_date }}
-                                        </div>
-                                    {% endif %}
-                                    {% if po.po_notes %}
-                                        <div class="item-meta">
-                                            Notes: {{ po.po_notes|truncatewords:20 }}
+                                    {% else %}
+                                        <div style="font-size: 11px; color: #999; font-style: italic;">
+                                            No action history recorded
                                         </div>
                                     {% endif %}
                                 </div>
-                                <div style="text-align: right; min-width: 120px;">
-                                    <div style="font-weight: 600;">${{ po.total_amount }}</div>
-                                    <div style="margin-top: 5px;">
-                                        <button class="btn secondary btn-sm" onclick="viewPODetails('{{ po.po_id }}')">
-                                            <i class="fas fa-eye"></i> Details
-                                        </button>
+
+                                <!-- Additional PO Details -->
+                                {% if po.approved_by %}
+                                    <div class="item-meta">
+                                        Approved: {{ po.approved_at|date:'Y-m-d H:i' }} • 
+                                        By: {{ po.approved_by.first_name }} {{ po.approved_by.last_name }}
                                     </div>
+                                {% endif %}
+                                {% if po.expected_delivery_date %}
+                                    <div class="item-meta">
+                                        Expected Delivery: {{ po.expected_delivery_date }}
+                                    </div>
+                                {% endif %}
+                                {% if po.po_notes %}
+                                    <div class="item-meta">
+                                        Notes: {{ po.po_notes|truncatewords:20 }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div style="text-align: right; min-width: 120px;">
+                                <div style="font-weight: 600;">${{ po.total_amount }}</div>
+                                <div style="margin-top: 5px;">
+                                    <button class="btn secondary btn-sm" onclick="viewPODetails('{{ po.po_id }}')">
+                                        <i class="fas fa-eye"></i> Details
+                                    </button>
                                 </div>
                             </div>
-                            {% endfor %}
-                        {% else %}
+                        </div>
+                        {% endwith %}
+                        {% endfor %}
+                    {% else %}
                             <div class="empty">
                                 No purchase order history found.
                                 <div style="margin-top: 10px; font-size: 12px; color: #666;">
