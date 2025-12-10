@@ -357,7 +357,7 @@ def build_pending_approvals():
         .prefetch_related(
             'inventories',
             'inventories__branch',
-            'supplier_items',  # Use the correct related_name from model
+            'supplier_items',
             'supplier_items__supplier'
         )
     
@@ -390,7 +390,7 @@ def build_pending_approvals():
     for req in pending_requisition_stock_out_raw:
         has_enough_stock, insufficient_items = check_stock_availability(req)
         stock_out_with_availability.append({
-            'requisition': req,
+            'requisition': req,  # This is the actual requisition object
             'has_enough_stock': has_enough_stock,
             'insufficient_items': insufficient_items
         })
@@ -1561,100 +1561,6 @@ def inventory_dashboard(request):
         "awaiting_approval_pos": awaiting_approval_pos,
         "today": timezone.now(),
     })
-
-def mark_as_delivered(request, po_id):
-    if request.method != 'POST':
-        return redirect('inventory_dashboard')
-    
-    employee_id = request.session.get("employee_id")
-    if not employee_id:
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({'error': 'Not authenticated'}, status=401)
-        return redirect('login')
-    
-    try:
-        employee = Employee.objects.get(employee_id=employee_id)
-        po = get_object_or_404(PurchaseOrder, po_id=po_id, branch=employee.branch)
-        
-        # Get form data
-        dr_number = request.POST.get('dr_number')
-        delivery_date = request.POST.get('delivery_date')
-        shipping_cost = request.POST.get('shipping_cost')
-        reference_number = request.POST.get('reference_number')
-        
-        # Validate required fields
-        if not dr_number or not delivery_date:
-            error_msg = 'Delivery Receipt Number and Delivery Date are required.'
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({'error': error_msg}, status=400)
-            messages.error(request, error_msg)
-            return redirect('inventory_dashboard')
-        
-        # Check if DR number already exists
-        if DeliveryReceipt.objects.filter(dr_number=dr_number).exists():
-            error_msg = f'Delivery Receipt #{dr_number} already exists.'
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({'error': error_msg}, status=400)
-            messages.error(request, error_msg)
-            return redirect('inventory_dashboard')
-        
-        # Create delivery receipt
-        delivery_receipt = DeliveryReceipt.objects.create(
-            purchase_order=po,
-            dr_number=dr_number,
-            delivery_date=delivery_date,
-            shipping_cost=shipping_cost if shipping_cost else None,
-            reference_number=reference_number if reference_number else None,
-            received_by=employee
-        )
-        
-        # Handle file upload if provided
-        if 'attached_file' in request.FILES:
-            delivery_receipt.attached_file = request.FILES['attached_file']
-            delivery_receipt.save()
-        
-        # Update PO status
-        po.status = 'delivered_for_inspection'
-        po.save()
-        
-        # Create log entry
-        POLog.objects.create(
-            purchase_order=po,
-            action='Delivered',
-            action_by=employee,
-            description=f"Marked as delivered with DR#{dr_number}",
-            changes={
-                'dr_number': dr_number,
-                'delivery_date': delivery_date,
-                'shipping_cost': shipping_cost
-            }
-        )
-        
-        success_msg = f'PO #{po.po_id} marked as delivered successfully!'
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({
-                'success': True,
-                'message': success_msg,
-                'po_id': po.po_id,
-                'status': po.status
-            })
-        
-        messages.success(request, success_msg)
-        
-    except PurchaseOrder.DoesNotExist:
-        error_msg = 'Purchase order not found.'
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({'error': error_msg}, status=404)
-        messages.error(request, error_msg)
-    except Exception as e:
-        logger.error(f"Error marking PO as delivered: {str(e)}")
-        error_msg = f'Error marking as delivered: {str(e)}'
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return JsonResponse({'error': error_msg}, status=500)
-        messages.error(request, error_msg)
-    
-    # Default redirect for non-AJAX requests
-    return redirect('inventory_dashboard')
 
 def purchase_order_dashboard(request):
     employee_id = request.session.get("employee_id")

@@ -4,15 +4,23 @@
     {% load static %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
-    <link rel="stylesheet" href="{% static 'main/login.css' %}">
+    <title>Login - ERP System</title>
+    <link rel="stylesheet" href="{% static 'authentication/login.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
     <div class="admin-container">
         <div class="login-grid">
             <div class="login-illustration">
+                <div class="system-name">
+                    <!-- <i class="fas fa-cube"></i> ERP SYSTEM -->
+                </div>
                 <!-- replace the src with your image in static files -->
                 <img src="{% static 'main/images/main_menu-logo-solera.svg' %}" alt="Login illustration">
+                <div class="illustration-text">
+                    <h3>Welcome to Solera Ceramica</h3>
+                    <p>Providing quality hardware solutions that empower your projects, strengthen your foundations, and bring your vision to life with reliability and innovation.</p>
+                </div>
             </div>
 
             <div class="login-form">
@@ -21,13 +29,31 @@
                 <!-- login form -->
                 <form method="POST" action="{% url 'login' %}">
                     {% csrf_token %}
-                    <label for="username" >Username:</label>
-                    <input type="text" id="username" name="username" placeholder="Enter your username" required>
+                    <div class="input-group">
+                        <label for="username">Username:</label>
+                        <div class="input-icon">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <input type="text" id="username" name="username" placeholder="Enter your username" required>
+                    </div>
 
-                    <label for="password">Password:</label>
-                    <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    <div class="input-group">
+                        <label for="password">Password:</label>
+                        <div class="input-icon">
+                            <i class="fas fa-lock"></i>
+                        </div>
+                        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+                    </div>
 
-                    <button type="submit">LOGIN</button>
+                    <div class="form-footer">
+                        <div class="remember-me">
+                            <input type="checkbox" id="remember">
+                            <label for="remember" style="display: inline; margin-bottom: 0;">Remember me</label>
+                        </div>
+                        <a href="#" class="forgot-password"></a>
+                    </div>
+
+                    <button type="submit">LOGIN <i class="fas fa-arrow-right"></i></button>
                 </form>
 
                 <!-- link to register -->
@@ -37,5 +63,49 @@
             </div>
         </div>
     </div>
+
+     <script>
+        // Simple animation for inputs on focus
+        document.addEventListener('DOMContentLoaded', function() {
+            const inputs = document.querySelectorAll('input');
+            
+            inputs.forEach(input => {
+                // Add focus effect
+                input.addEventListener('focus', function() {
+                    this.parentElement.querySelector('.input-icon').style.color = '#1a73e8';
+                });
+                
+                // Remove focus effect
+                input.addEventListener('blur', function() {
+                    if (this.value === '') {
+                        this.parentElement.querySelector('.input-icon').style.color = '#7b8a9b';
+                    }
+                });
+                
+                // Check if input has value on page load
+                if (input.value !== '') {
+                    input.parentElement.querySelector('.input-icon').style.color = '#1a73e8';
+                }
+            });
+            
+            // Add some visual feedback on form submission
+            const form = document.querySelector('form');
+            form.addEventListener('submit', function(e) {
+                const button = this.querySelector('button[type="submit"]');
+                const originalText = button.innerHTML;
+                
+                // Show loading state
+                button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Authenticating...';
+                button.disabled = true;
+                
+                // In a real application, this would be handled by the form submission
+                // This is just for visual feedback
+                setTimeout(() => {
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                }, 2000);
+            });
+        });
+    </script>
 </body>
 </html>

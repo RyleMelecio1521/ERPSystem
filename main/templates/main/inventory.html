@@ -273,7 +273,6 @@
                 <li><a href="#" data-page="incoming-deliveries"><i class="fas fa-truck-loading" style="width:18px;"></i> Incoming Deliveries</a></li>
                 <li><a href="#" data-page="receiving-inspection"><i class="fas fa-clipboard-check" style="width:18px;"></i> Receiving Inspection</a></li>
                 <li><a href="#" data-page="stock-forecasting"><i class="fas fa-chart-line" style="width:18px;"></i> Stock Forecasting</a></li>
-                <li><a href="#" data-page="reports"><i class="fas fa-chart-line" style="width:18px;"></i> Reports</a></li>
             </ul>
         </nav>
 
@@ -1319,8 +1318,8 @@
                     <p><strong>Supplier:</strong> <span id="modalSupplierName"></span></p>
                 </div>
 
-                <form method="POST" action="{% url 'mark_as_delivered' 0 %}" id="deliveryForm" enctype="multipart/form-data">
-                    {% csrf_token %}
+                <form form method="POST" action="{% url 'mark_as_delivered' 0 %}" id="deliveryForm" enctype="multipart/form-data" onsubmit="handleDeliveryFormSubmit(event)">                   
+                     {% csrf_token %}
                     <input type="hidden" name="po_id" id="modalPOId">
                     
                     <div class="form-grid two-cols">
@@ -1679,6 +1678,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 200);
     }
 });
+
+
     </script>
 </body>
 </html>

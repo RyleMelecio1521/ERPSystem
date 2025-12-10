@@ -58,10 +58,7 @@
         <li><a href="#" data-page="dashboard" class="active"><i class="fas fa-home" style="width:18px;"></i> Overview</a></li>
         <li><a href="#" data-page="manage-users"><i class="fas fa-users" style="width:18px;"></i> Manage Users</a></li>
         <li><a href="#" data-page="manage-suppliers"><i class="fas fa-building" style="width:18px;"></i> Manage Suppliers</a></li>
-        <li><a href="#" data-page="branches"><i class="fas fa-map-marker-alt" style="width:18px;"></i> Branches</a></li>
         <li><a href="#" data-page="pending-approvals"><i class="fas fa-hourglass-half" style="width:18px;"></i> Pending Approvals</a></li>
-        <li><a href="#" data-page="reports"><i class="fas fa-chart-bar" style="width:18px;"></i> Reports</a></li>
-        <li><a href="#" data-page="logs"><i class="fas fa-clipboard-list" style="width:18px;"></i> Logs</a></li>
       </ul>
     </nav>
 
@@ -384,13 +381,13 @@
 <!-- In the filter tabs section -->
   <div class="filter-tabs">
     <button class="filter-tab active" data-filter="all">All Pending</button>
-    <button class="filter-tab" data-filter="items">Items ({{ pending_approvals.items.count }})</button>
-    <button class="filter-tab" data-filter="requisitions_stock_in">Stock In Requisitions ({{ pending_approvals.requisitions_stock_in.count }})</button>
-    <button class="filter-tab" data-filter="requisitions_stock_out">Stock Out Requisitions ({{ pending_approvals.requisitions_stock_out.count }})</button>
-    <button class="filter-tab" data-filter="overrides">Stock Overrides ({{ pending_approvals.overrides.count }})</button>
-    <button class="filter-tab" data-filter="purchase_orders">Purchase Orders ({{ pending_approvals.purchase_orders.count }})</button>
-    <button class="filter-tab" data-filter="receiving_approvals">Receiving ({{ pending_approvals.receiving_approvals.count }})</button>
-    <button class="filter-tab" data-filter="return_slip_approvals">Return Slips ({{ pending_approvals.return_slip_approvals.count }})</button>
+    <button class="filter-tab" data-filter="items">Items</button>
+    <button class="filter-tab" data-filter="requisitions_stock_in">Stock In Requisitions</button>
+    <button class="filter-tab" data-filter="requisitions_stock_out">Stock Out Requisitions</button>
+    <button class="filter-tab" data-filter="overrides">Stock Overrides</button>
+    <button class="filter-tab" data-filter="purchase_orders">Purchase Orders</button>
+    <button class="filter-tab" data-filter="receiving_approvals">Receiving</button>
+    <button class="filter-tab" data-filter="return_slip_approvals">Return Slips</button>
     
     <!-- NEW: Branch filter dropdown -->
     <select id="branchFilter" style="padding: 8px 12px; margin-left: 16px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px;">
@@ -652,9 +649,11 @@
           <span class="badge badge-warning">Pending Superadmin Approval</span>
         </div>
         <div class="approval-details">
+          <!-- FIXED: Now displaying all the required information -->
+          <p><strong>Req ID:</strong> #{{ req.requisition_id }}</p>
           <p><strong>Branch:</strong> {{ req.branch.name }}</p>
           <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
-          <p><strong>Items:</strong> {{ req.items.count }} items</p>
+          <p><strong>Items Requested:</strong> {{ req.items.count }} items</p>
           <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
           <p><strong>Type:</strong> <span class="badge" style="background-color: #dc3545; color: white;">Stock Out</span></p>
           <p><strong>Status:</strong> Manager Approved, Needs Superadmin Approval</p>
@@ -699,7 +698,7 @@
           </div>
         </div>
 
-        <!-- HIDDEN: Requisition detailed HTML (copied into modal by JS) -->
+        <!-- HIDDEN: Requisition detailed HTML -->
         <div class="details-html" style="display:none;">
           <div style="padding:16px;">
             <h3 style="margin-top:0;">Requisition #{{ req.requisition_id }} <small style="color: #dc3545;">(Stock Out)</small></h3>
@@ -708,6 +707,8 @@
             <p><strong>Date Requested:</strong> {{ req.created_at|date:"M d, Y" }}</p>
             <p><strong>Date Needed:</strong> {{ req.needed_by|date:"M d, Y"|default:"Not specified" }}</p>
             <p><strong>Type:</strong> Stock Out <em>(Requires Superadmin Approval)</em></p>
+            <p><strong>Priority:</strong> {{ req.priority_level }}</p>
+            <p><strong>Remarks:</strong> {{ req.remarks|default:"None" }}</p>
             
             <!-- Stock Availability Summary -->
             {% if not has_enough_stock and insufficient_items %}
@@ -722,59 +723,45 @@
               </div>
             {% endif %}
 
-            {# Group items by supplier using regroup #}
-            {% regroup req.items.all by supplier as supplier_list %}
-            <div style="margin-top:12px;">
-              <h4 style="margin-bottom:8px;">Items (grouped by supplier)</h4>
-              {% for group in supplier_list %}
-                <div style="margin-bottom:12px;">
-                  <strong>Supplier: </strong>
-                  {% if group.grouper %}
-                    {{ group.grouper.name }}
-                  {% else %}
-                    No Supplier Assigned
-                  {% endif %}
-                  <table style="width:100%; border-collapse: collapse; margin-top:8px;">
-                    <thead>
-                      <tr style="background:#f5f5f5;">
-                        <th style="padding:8px; text-align:left; border:1px solid #eee;">Item</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Quantity</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Unit Cost</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Total</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Current Stock</th>
-                        <th style="padding:8px; text-align:center; border:1px solid #eee;">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {% for ri in group.list %}
-                      {% with inventory=ri.item.inventories.filter|first %}
-                      {% with current_stock=inventory.stock_on_hand|default:0 %}
-                      <tr>
-                        <td style="padding:8px; border:1px solid #eee;">{{ ri.item.name }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">{{ ri.quantity_requested }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">₱{{ ri.item.unit_cost|default:"0.00" }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">
-                          ₱{{ ri.quantity_requested|floatformat:2|add:"0"|floatformat:2|stringformat:"s"|default:"0" }}
-                        </td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">
-                          {{ current_stock|default:"N/A" }}
-                        </td>
-                        <td style="padding:8px; text-align:center; border:1px solid #eee;">
-                          {% if current_stock >= ri.quantity_requested %}
-                            <span style="color: #28a745; font-weight: bold;">✓ Sufficient</span>
-                          {% else %}
-                            <span style="color: #dc3545; font-weight: bold;">✗ Insufficient</span>
-                          {% endif %}
-                        </td>
-                      </tr>
-                      {% endwith %}
-                      {% endwith %}
-                      {% endfor %}
-                    </tbody>
-                  </table>
-                </div>
-              {% endfor %}
-            </div>
+            <h4 style="margin-top:12px;">Items Requested ({{ req.items.count }})</h4>
+            <table style="width:100%; border-collapse: collapse; margin-top:8px;">
+              <thead>
+                <tr style="background:#f5f5f5;">
+                  <th style="padding:8px; text-align:left; border:1px solid #eee;">Item</th>
+                  <th style="padding:8px; text-align:right; border:1px solid #eee;">Quantity</th>
+                  <th style="padding:8px; text-align:right; border:1px solid #eee;">Unit Cost</th>
+                  <th style="padding:8px; text-align:right; border:1px solid #eee;">Total</th>
+                  <th style="padding:8px; text-align:right; border:1px solid #eee;">Current Stock</th>
+                  <th style="padding:8px; text-align:center; border:1px solid #eee;">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ri in req.items.all %}
+                {% with inventory=ri.item.inventories.filter|first %}
+                {% with current_stock=inventory.stock_on_hand|default:0 %}
+                <tr>
+                  <td style="padding:8px; border:1px solid #eee;">{{ ri.item.name }}</td>
+                  <td style="padding:8px; text-align:right; border:1px solid #eee;">{{ ri.quantity_requested }}</td>
+                  <td style="padding:8px; text-align:right; border:1px solid #eee;">₱{{ ri.item.unit_cost|default:"0.00" }}</td>
+                  <td style="padding:8px; text-align:right; border:1px solid #eee;">
+                    ₱{{ ri.quantity_requested|floatformat:2|add:"0"|floatformat:2|stringformat:"s"|default:"0" }}
+                  </td>
+                  <td style="padding:8px; text-align:right; border:1px solid #eee;">
+                    {{ current_stock|default:"N/A" }}
+                  </td>
+                  <td style="padding:8px; text-align:center; border:1px solid #eee;">
+                    {% if current_stock >= ri.quantity_requested %}
+                      <span style="color: #28a745; font-weight: bold;">✓ Sufficient</span>
+                    {% else %}
+                      <span style="color: #dc3545; font-weight: bold;">✗ Insufficient</span>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endwith %}
+                {% endwith %}
+                {% endfor %}
+              </tbody>
+            </table>
             
             <!-- Action Buttons in Modal -->
             <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 4px; border: 1px solid #dee2e6;">
@@ -1280,97 +1267,164 @@
   <div class="approval-category">
     <h3><i class="fas fa-arrow-up"></i> Stock Out Requisitions ({{ pending_approvals.requisitions_stock_out.count }})</h3>
     <div class="approval-grid">
-      {% for req in pending_approvals.requisitions_stock_out %}
-      <div class="approval-card" data-branch="{{ req.branch.branch_id }}" data-category="requisitions_stock_out" data-requisition-id="{{ req.requisition_id }}" data-type="stock_out">
-        <div class="approval-header">
-          <h4>Requisition #{{ req.requisition_id }} <small style="font-size: 12px; color: #dc3545;">(Stock Out)</small></h4>
-          <span class="badge badge-warning">Pending Superadmin Approval</span>
-        </div>
-        <div class="approval-details">
-          <p><strong>Branch:</strong> {{ req.branch.name }}</p>
-          <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
-          <p><strong>Items:</strong> {{ req.items.count }} items</p>
-          <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
-          <p><strong>Type:</strong> <span class="badge" style="background-color: #dc3545; color: white;">Stock Out</span></p>
-          <p><strong>Status:</strong> Manager Approved, Needs Superadmin Approval</p>
-        </div>
-        <div class="approval-actions">
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-info btn-sm"
-                    onclick="viewRequisitionDetails('{{ req.requisition_id }}')"
-                    style="display:flex; align-items:center; gap:4px;">
-              <i class="fas fa-eye"></i> Details
-            </button>
-
-            <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display:flex; gap:8px;">
-              {% csrf_token %}
-              <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
-              <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">
-                <i class="fas fa-check"></i> Approve
-              </button>
-              <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm">
-                <i class="fas fa-times"></i> Reject
-              </button>
-            </form>
+      {% for req_data in pending_approvals.requisitions_stock_out %}
+        {% with req=req_data.requisition has_enough_stock=req_data.has_enough_stock insufficient_items=req_data.insufficient_items %}
+        <div class="approval-card" data-branch="{{ req.branch.branch_id }}" data-category="requisitions_stock_out" data-requisition-id="{{ req.requisition_id }}" data-type="stock_out">
+          <div class="approval-header">
+            <h4>Requisition #{{ req.requisition_id }} <small style="font-size: 12px; color: #dc3545;">(Stock Out)</small></h4>
+            <span class="badge badge-warning">Pending Superadmin Approval</span>
           </div>
-        </div>
-
-        <!-- HIDDEN: Requisition detailed HTML (copied into modal by JS) -->
-        <div class="details-html" style="display:none;">
-          <div style="padding:16px;">
-            <h3 style="margin-top:0;">Requisition #{{ req.requisition_id }} <small style="color: #dc3545;">(Stock Out)</small></h3>
-            <p><strong>Requester:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+          <div class="approval-details">
+            <p><strong>Req ID:</strong> #{{ req.requisition_id }}</p>
             <p><strong>Branch:</strong> {{ req.branch.name }}</p>
-            <p><strong>Date Requested:</strong> {{ req.created_at|date:"M d, Y" }}</p>
-            <p><strong>Date Needed:</strong> {{ req.needed_by|date:"M d, Y"|default:"Not specified" }}</p>
-            <p><strong>Type:</strong> Stock Out <em>(Requires Superadmin Approval)</em></p>
+            <p><strong>Requested By:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+            <p><strong>Items Requested:</strong> {{ req.items.count }} items</p>
+            <p><strong>Date:</strong> {{ req.created_at|date:"M d, Y" }}</p>
+            <p><strong>Type:</strong> <span class="badge" style="background-color: #dc3545; color: white;">Stock Out</span></p>
+            <p><strong>Status:</strong> Manager Approved, Needs Superadmin Approval</p>
+            
+            {% if not has_enough_stock and insufficient_items %}
+              <div style="margin-top: 10px; padding: 8px; background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">
+                <p style="margin: 0; color: #856404; font-size: 12px;">
+                  <i class="fas fa-exclamation-triangle"></i>
+                  <strong>Insufficient Stock:</strong>
+                  {% for item in insufficient_items %}
+                    {{ item.item_name }} (Need: {{ item.requested }}, Have: {{ item.available }}){% if not forloop.last %}, {% endif %}
+                  {% endfor %}
+                </p>
+              </div>
+            {% endif %}
+          </div>
+          <div class="approval-actions">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-info btn-sm"
+                      onclick="viewRequisitionDetails('{{ req.requisition_id }}')"
+                      style="display:flex; align-items:center; gap:4px;">
+                <i class="fas fa-eye"></i> Details
+              </button>
 
-            {# Group items by supplier using regroup #}
-            {% regroup req.items.all by supplier as supplier_list %}
-            <div style="margin-top:12px;">
-              <h4 style="margin-bottom:8px;">Items (grouped by supplier)</h4>
-              {% for group in supplier_list %}
-                <div style="margin-bottom:12px;">
-                  <strong>Supplier: </strong>
-                  {% if group.grouper %}
-                    {{ group.grouper.name }}
-                  {% else %}
-                    No Supplier Assigned
-                  {% endif %}
-                  <table style="width:100%; border-collapse: collapse; margin-top:8px;">
-                    <thead>
-                      <tr style="background:#f5f5f5;">
-                        <th style="padding:8px; text-align:left; border:1px solid #eee;">Item</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Quantity</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Unit Cost</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Total</th>
-                        <th style="padding:8px; text-align:right; border:1px solid #eee;">Current Stock</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {% for ri in group.list %}
-                      <tr>
-                        <td style="padding:8px; border:1px solid #eee;">{{ ri.item.name }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">{{ ri.quantity_requested }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">₱{{ ri.item.unit_cost|default:"0.00" }}</td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">
-                          ₱{{ ri.quantity_requested|floatformat:2|add:"0"|floatformat:2|stringformat:"s"|default:"0" }}
-                        </td>
-                        <td style="padding:8px; text-align:right; border:1px solid #eee;">
-                          {% with inventory=ri.item.inventories.filter|first %}
-                            {{ inventory.stock_on_hand|default:"N/A" }}
-                          {% endwith %}
-                        </td>
-                      </tr>
-                      {% endfor %}
-                    </tbody>
-                  </table>
+              <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display:flex; gap:8px;">
+                {% csrf_token %}
+                <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm"
+                        {% if not has_enough_stock %}
+                        onclick="return confirm('WARNING: Some items have insufficient stock. Do you still want to approve this Stock Out requisition?')"
+                        {% else %}
+                        onclick="return confirm('Are you sure you want to approve this Stock Out requisition? This will deduct items from inventory.')"
+                        {% endif %}>
+                  <i class="fas fa-check"></i> Approve
+                </button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm"
+                        onclick="return confirm('Are you sure you want to reject this Stock Out requisition?')">
+                  <i class="fas fa-times"></i> Reject
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="details-html" style="display:none;">
+            <div style="padding:16px;">
+              <h3 style="margin-top:0;">Requisition #{{ req.requisition_id }} <small style="color: #dc3545;">(Stock Out)</small></h3>
+              <p><strong>Requester:</strong> {{ req.requested_by.first_name }} {{ req.requested_by.last_name }}</p>
+              <p><strong>Branch:</strong> {{ req.branch.name }}</p>
+              <p><strong>Date Requested:</strong> {{ req.created_at|date:"M d, Y" }}</p>
+              <p><strong>Date Needed:</strong> {{ req.needed_by|date:"M d, Y"|default:"Not specified" }}</p>
+              <p><strong>Type:</strong> Stock Out <em>(Requires Superadmin Approval)</em></p>
+              <p><strong>Priority:</strong> {{ req.priority_level }}</p>
+              <p><strong>Remarks:</strong> {{ req.remarks|default:"None" }}</p>
+              
+              {% if not has_enough_stock and insufficient_items %}
+                <div style="margin: 10px 0; padding: 10px; background-color: #fff3cd; border: 1px solid #ffeaa7; border-radius: 4px;">
+                  <p style="margin: 0; color: #856404; font-size: 13px;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <strong>Stock Availability Warning:</strong>
+                    {% for item in insufficient_items %}
+                      {{ item.item_name }} (Need: {{ item.requested }}, Have: {{ item.available }}){% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                  </p>
                 </div>
-              {% endfor %}
+              {% endif %}
+
+              <h4 style="margin-top:12px;">Items Requested ({{ req.items.count }})</h4>
+              <table style="width:100%; border-collapse: collapse; margin-top:8px;">
+                <thead>
+                  <tr style="background:#f5f5f5;">
+                    <th style="padding:8px; text-align:left; border:1px solid #eee;">Item</th>
+                    <th style="padding:8px; text-align:right; border:1px solid #eee;">Quantity</th>
+                    <th style="padding:8px; text-align:right; border:1px solid #eee;">Unit Cost</th>
+                    <th style="padding:8px; text-align:right; border:1px solid #eee;">Total</th>
+                    <th style="padding:8px; text-align:right; border:1px solid #eee;">Current Stock</th>
+                    <th style="padding:8px; text-align:center; border:1px solid #eee;">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ri in req.items.all %}
+                  {% with inventory=ri.item.inventories.filter|first %}
+                  {% with current_stock=inventory.stock_on_hand|default:0 %}
+                  <tr>
+                    <td style="padding:8px; border:1px solid #eee;">{{ ri.item.name }}</td>
+                    <td style="padding:8px; text-align:right; border:1px solid #eee;">{{ ri.quantity_requested }}</td>
+                    <td style="padding:8px; text-align:right; border:1px solid #eee;">₱{{ ri.item.unit_cost|default:"0.00" }}</td>
+                    <td style="padding:8px; text-align:right; border:1px solid #eee;">
+                      ₱{{ ri.quantity_requested|floatformat:2|add:"0"|floatformat:2|stringformat:"s"|default:"0" }}
+                    </td>
+                    <td style="padding:8px; text-align:right; border:1px solid #eee;">
+                      {{ current_stock|default:"N/A" }}
+                    </td>
+                    <td style="padding:8px; text-align:center; border:1px solid #eee;">
+                      {% if current_stock >= ri.quantity_requested %}
+                        <span style="color: #28a745; font-weight: bold;">✓ Sufficient</span>
+                      {% else %}
+                        <span style="color: #dc3545; font-weight: bold;">✗ Insufficient</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                  {% endwith %}
+                  {% endwith %}
+                  {% endfor %}
+                </tbody>
+              </table>
+              
+              <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 4px; border: 1px solid #dee2e6;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <strong>Actions:</strong>
+                  </div>
+                  <div style="display: flex; gap: 10px;">
+                    <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display:inline;">
+                      {% csrf_token %}
+                      <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+                      <button type="submit" name="action" value="approve" class="btn btn-success btn-sm"
+                              {% if not has_enough_stock %}
+                              onclick="return confirm('WARNING: Some items have insufficient stock. This will still approve the requisition but may not deduct all items from inventory. Continue?')"
+                              {% else %}
+                              onclick="return confirm('Are you sure you want to approve this Stock Out requisition? This will deduct all items from inventory.')"
+                              {% endif %}>
+                        <i class="fas fa-check"></i> Approve Stock Out
+                      </button>
+                    </form>
+                    <form method="POST" action="{% url 'superadmin_dashboard' %}" class="approval-form" style="display:inline;">
+                      {% csrf_token %}
+                      <input type="hidden" name="requisition_id" value="{{ req.requisition_id }}">
+                      <button type="submit" name="action" value="reject" class="btn btn-danger btn-sm"
+                              onclick="return confirm('Are you sure you want to reject this Stock Out requisition?')">
+                        <i class="fas fa-times"></i> Reject
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+              
+              <div style="margin-top: 15px; padding: 10px; background-color: #e7f3ff; border-left: 4px solid #007bff; border-radius: 4px;">
+                <p style="margin: 0; color: #004085; font-size: 12px;">
+                  <i class="fas fa-info-circle"></i>
+                  <strong>Note:</strong> Approving this Stock Out requisition will deduct the requested quantities from inventory. If insufficient stock exists, those items will not be deducted and a warning will be shown.
+                </p>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+        {% endwith %}
       {% endfor %}
     </div>
   </div>

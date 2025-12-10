@@ -227,23 +227,34 @@ def create_po(request):
             # Get all unique requisitions for this supplier group
             supplier_requisitions = list(set([req for _, _, req, _, _ in items_list]))
             
+            # Create the PO: prefer storing the human-readable context in po_notes
             po = PurchaseOrder.objects.create(
                 branch=employee.branch,
                 supplier=supplier,
                 created_by=employee,
-                remarks=f"Auto-generated from {len(supplier_requisitions)} requisition(s)",
                 status='Pending',
                 expected_delivery_date=expected_delivery_date,
                 payment_terms=payment_terms,
                 delivery_address=delivery_address,
                 shipping_method=shipping_method,
-                po_notes=po_notes
+                po_notes=po_notes or ""
             )
-            
+
             # LINK ALL REQUISITIONS TO THIS PO
             po.requisitions.add(*supplier_requisitions)
+
+            # Build the "From Requisitions: Req#, Req#" note and append to po_notes
+            requisition_ids_str = ', '.join([f'Req#{req.requisition_id}' for req in supplier_requisitions])
+            from_reqs_note = f"From Requisitions: {requisition_ids_str}"
+            if po.po_notes:
+                po.po_notes = f"{po.po_notes}\n{from_reqs_note}"
+            else:
+                po.po_notes = from_reqs_note
+
+            # Optional: keep legacy 'remarks' in sync (safe for older code)
+            po.remarks = from_reqs_note
+
             po.save()
-            
             print(f"[DEBUG] Created PO: ID={po.po_id}, Supplier={supplier.name}, Linked to {len(supplier_requisitions)} requisitions")
 
             POLog.objects.create(
@@ -252,10 +263,6 @@ def create_po(request):
                 action_by=employee,
                 description=f"Purchase order created from {len(supplier_requisitions)} requisition(s)"
             )
-
-            requisition_ids_str = ', '.join([f'Req#{req.requisition_id}' for req in supplier_requisitions])
-            po.remarks = f"Auto-generated from requisitions: {requisition_ids_str}"
-            po.save()
 
             total_amount = 0
             po_edit_notes = []

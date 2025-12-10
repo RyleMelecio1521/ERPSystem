@@ -20,7 +20,8 @@ urlpatterns = [
     path("dashboard/superadmin/suppliers/toggle-status/<int:supplier_id>/", views.toggle_supplier_status, name="toggle_supplier_status"),
     path("dashboard/superadmin/suppliers/delete/<int:supplier_id>/", views.delete_supplier, name="delete_supplier"),
     
-    path("dashboard/inventory", views.inventory_dashboard, name="inventory_dashboard"),
+    # FIXED: Added missing trailing slash here
+    path("dashboard/inventory/", views.inventory_dashboard, name="inventory_dashboard"),
     path("dashboard/inventory/create-requisition/", views.inventory_create_requisition, name="inventory_create_requisition"),
     path('override-stock/', views.override_stock, name='override_stock'),
     path("dashboard/staff/", views.staff_dashboard, name="staff_dashboard"), 

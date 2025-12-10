@@ -1,0 +1,436 @@
+/* Reset and base styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+/* Main container */
+.admin-container {
+    width: 100%;
+    max-width: 1200px;
+    background-color: white;
+    border-radius: 20px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    animation: fadeIn 0.6s ease-out;
+}
+
+@keyframes fadeIn {
+    from { 
+        opacity: 0; 
+        transform: translateY(20px); 
+    }
+    to { 
+        opacity: 1; 
+        transform: translateY(0); 
+    }
+}
+
+/* Grid layout */
+.register-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 700px;
+}
+
+/* Left side - illustration */
+.register-illustration {
+    background: linear-gradient(45deg, #1a73e8, #6c8ef5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    position: relative;
+    overflow: hidden;
+}
+
+.register-illustration::before {
+    content: '';
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    top: -100px;
+    right: -100px;
+}
+
+.register-illustration::after {
+    content: '';
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    bottom: -80px;
+    left: -80px;
+}
+
+.register-illustration img {
+    width: 80%;
+    max-width: 400px;
+    filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.2));
+    z-index: 2;
+    position: relative;
+}
+
+.system-name {
+    position: absolute;
+    top: 30px;
+    left: 30px;
+    font-size: 18px;
+    font-weight: 600;
+    color: white;
+    z-index: 3;
+}
+
+.illustration-text {
+    color: white;
+    text-align: center;
+    margin-top: 40px;
+    z-index: 2;
+    position: relative;
+}
+
+.illustration-text h3 {
+    font-size: 28px;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.illustration-text p {
+    font-size: 16px;
+    opacity: 0.9;
+    max-width: 400px;
+    line-height: 1.5;
+}
+
+/* Right side - form */
+.register-form {
+    padding: 60px 50px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: white;
+}
+
+.register-form h2 {
+    color: #2c3e50;
+    font-size: 32px;
+    margin-bottom: 10px;
+    position: relative;
+    padding-bottom: 15px;
+}
+
+.register-form h2::after {
+    content: '';
+    position: absolute;
+    width: 60px;
+    height: 4px;
+    background: linear-gradient(to right, #1a73e8, #6c8ef5);
+    bottom: 0;
+    left: 0;
+    border-radius: 2px;
+}
+
+.form-subtitle {
+    color: #5a6c7d;
+    margin-bottom: 30px;
+    font-size: 15px;
+}
+
+/* Form grid for 2-column layout */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+/* Form elements */
+form {
+    width: 100%;
+}
+
+.input-group {
+    margin-bottom: 20px;
+    position: relative;
+}
+
+.input-group.full-width {
+    grid-column: span 2;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    color: #5a6c7d;
+    font-weight: 500;
+    font-size: 15px;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="email"],
+select {
+    width: 100%;
+    padding: 16px 20px 16px 50px;
+    border: 2px solid #e1e8ed;
+    border-radius: 10px;
+    font-size: 16px;
+    transition: all 0.3s;
+    background-color: #f8fafc;
+    color: #333;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+}
+
+select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%237b8a9b' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 20px center;
+    background-size: 16px;
+    padding-right: 50px;
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="email"]:focus,
+select:focus {
+    outline: none;
+    border-color: #1a73e8;
+    background-color: white;
+    box-shadow: 0 5px 15px rgba(26, 115, 232, 0.1);
+}
+
+.input-icon {
+    position: absolute;
+    left: 18px;
+    top: 42px;
+    color: #7b8a9b;
+    font-size: 18px;
+    transition: color 0.3s;
+}
+
+/* Terms agreement */
+.terms-agreement {
+    display: flex;
+    align-items: center;
+    margin-bottom: 25px;
+    padding: 15px;
+    background-color: #f8fafc;
+    border-radius: 10px;
+    border-left: 4px solid #1a73e8;
+}
+
+.terms-agreement input[type="checkbox"] {
+    width: auto;
+    margin-right: 12px;
+    transform: scale(1.2);
+}
+
+.terms-agreement label {
+    margin-bottom: 0;
+    font-size: 14px;
+    color: #5a6c7d;
+}
+
+.terms-agreement a {
+    color: #1a73e8;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.terms-agreement a:hover {
+    text-decoration: underline;
+}
+
+/* Button */
+button {
+    background: linear-gradient(to right, #1a73e8, #6c8ef5);
+    color: white;
+    border: none;
+    padding: 18px;
+    width: 100%;
+    border-radius: 10px;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-top: 5px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 5px 15px rgba(26, 115, 232, 0.3);
+}
+
+button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(26, 115, 232, 0.4);
+}
+
+button:active {
+    transform: translateY(0);
+}
+
+/* Login link */
+.login-link {
+    text-align: center;
+    margin-top: 30px;
+    color: #5a6c7d;
+    font-size: 15px;
+}
+
+.login-link a {
+    color: #1a73e8;
+    text-decoration: none;
+    font-weight: 600;
+    transition: all 0.3s;
+    position: relative;
+}
+
+.login-link a::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 2px;
+    background: #1a73e8;
+    left: 0;
+    bottom: -2px;
+    transition: width 0.3s;
+}
+
+.login-link a:hover::after {
+    width: 100%;
+}
+
+/* Password strength indicator (optional feature) */
+.password-strength {
+    margin-top: 5px;
+    height: 5px;
+    border-radius: 3px;
+    background-color: #e1e8ed;
+    overflow: hidden;
+}
+
+.strength-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 3px;
+    transition: width 0.3s, background-color 0.3s;
+}
+
+/* Responsive Design */
+@media (max-width: 992px) {
+    .register-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .register-illustration {
+        padding: 30px;
+        min-height: 300px;
+    }
+    
+    .register-illustration img {
+        width: 60%;
+    }
+    
+    .illustration-text {
+        margin-top: 20px;
+    }
+    
+    .illustration-text h3 {
+        font-size: 24px;
+    }
+    
+    .illustration-text p {
+        font-size: 14px;
+    }
+    
+    .register-form {
+        padding: 40px 30px;
+    }
+    
+    .form-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+    
+    .input-group.full-width {
+        grid-column: span 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .register-form h2 {
+        font-size: 28px;
+        margin-bottom: 30px;
+    }
+    
+    .terms-agreement {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .terms-agreement input[type="checkbox"] {
+        margin-bottom: 10px;
+    }
+}
+
+@media (max-width: 576px) {
+    body {
+        padding: 10px;
+    }
+    
+    .admin-container {
+        border-radius: 10px;
+    }
+    
+    .register-form {
+        padding: 30px 20px;
+    }
+    
+    .register-form h2 {
+        font-size: 26px;
+    }
+    
+    .system-name {
+        top: 20px;
+        left: 20px;
+        font-size: 16px;
+    }
+    
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    select {
+        padding: 14px 20px 14px 45px;
+        font-size: 15px;
+    }
+    
+    select {
+        padding-right: 45px;
+        background-position: right 15px center;
+    }
+    
+    .input-icon {
+        top: 40px;
+        font-size: 16px;
+    }
+    
+    button {
+        padding: 16px;
+        font-size: 16px;
+    }
+}

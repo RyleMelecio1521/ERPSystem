@@ -50,6 +50,8 @@ def mark_as_delivered(request, po_id):
     
     employee_id = request.session.get("employee_id")
     if not employee_id:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': 'Not authenticated'}, status=401)
         return redirect('login')
     
     try:
@@ -64,13 +66,19 @@ def mark_as_delivered(request, po_id):
         
         # Validate required fields
         if not dr_number or not delivery_date:
-            messages.error(request, 'Delivery Receipt Number and Delivery Date are required.')
-            return redirect('incoming_deliveries')
+            error_msg = 'Delivery Receipt Number and Delivery Date are required.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': error_msg}, status=400)
+            messages.error(request, error_msg)
+            return redirect('inventory_dashboard')
         
         # Check if DR number already exists
         if DeliveryReceipt.objects.filter(dr_number=dr_number).exists():
-            messages.error(request, f'Delivery Receipt #{dr_number} already exists.')
-            return redirect('incoming_deliveries')
+            error_msg = f'Delivery Receipt #{dr_number} already exists.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': error_msg}, status=400)
+            messages.error(request, error_msg)
+            return redirect('inventory_dashboard')
         
         # Create delivery receipt
         delivery_receipt = DeliveryReceipt.objects.create(
@@ -104,15 +112,33 @@ def mark_as_delivered(request, po_id):
             }
         )
         
-        messages.success(request, f'PO #{po.po_id} marked as delivered successfully!')
+        success_msg = f'PO #{po.po_id} marked as delivered successfully!'
+        
+        # For AJAX requests, return JSON response
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': True,
+                'message': success_msg,
+                'redirect_url': '/dashboard/inventory/#incoming-deliveries'
+            })
+        
+        # For regular form submissions
+        messages.success(request, success_msg)
+        return redirect('/dashboard/inventory/#incoming-deliveries')
         
     except PurchaseOrder.DoesNotExist:
-        messages.error(request, 'Purchase order not found.')
+        error_msg = 'Purchase order not found.'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': error_msg}, status=404)
+        messages.error(request, error_msg)
+        return redirect('inventory_dashboard')
     except Exception as e:
         logger.error(f"Error marking PO as delivered: {str(e)}")
-        messages.error(request, f'Error marking as delivered: {str(e)}')
-    
-    return redirect('incoming_deliveries')
+        error_msg = f'Error marking as delivered: {str(e)}'
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': error_msg}, status=500)
+        messages.error(request, error_msg)
+        return redirect('inventory_dashboard')
 
 
 def submit_receiving_report(request, po_id):

@@ -4,47 +4,374 @@
     {% load static %}
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Register</title>
-    <link rel="stylesheet" href="{% static 'main/login.css' %}">
+    <title>Register - ERP System</title>
+    <link rel="stylesheet" href="{% static 'authentication/register.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
     <div class="admin-container">
-        <h2>Register</h2>
-        <form method="POST" action="{% url 'register' %}">
-            {% csrf_token %}
-            
-            <label for="username">Username:</label>
-            <input type="text" name="username" id="username" required><br>
+        <div class="register-grid">
+            <div class="register-illustration">
+                <div class="system-name">
+                    <!-- <i class="fas fa-cube"></i> ERP SYSTEM -->
+                </div>
+                <!-- replace the src with your image in static files -->
+                <img src="{% static 'main/images/main_menu-logo-solera.svg' %}" alt="Register illustration">
+                <div class="illustration-text">
+                    <h3>Registry Fill-up Form</h3>
+                    <p>Create your account to access the enterprise resource planning system and collaborate with your team.</p>
+                </div>
+            </div>
 
-            <label for="password">Password:</label>
-            <input type="password" name="password" id="password" required><br>
+            <div class="register-form">
+                <h2>CREATE ACCOUNT</h2>
+                <p class="form-subtitle">Fill in your details to get started</p>
 
-            <label for="first_name">First Name:</label>
-            <input type="text" name="first_name" id="first_name" required><br>
+                <!-- registration form -->
+                <form method="POST" action="{% url 'register' %}">
+                    {% csrf_token %}
+                    
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label for="username">Username:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <input type="text" name="username" id="username" placeholder="Choose a username" required>
+                        </div>
 
-            <label for="last_name">Last Name:</label>
-            <input type="text" name="last_name" id="last_name" required><br>
+                        <div class="input-group">
+                            <label for="password">Password:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-lock"></i>
+                            </div>
+                            <input type="password" name="password" id="password" placeholder="Create a strong password" required>
+                        </div>
 
-            <label for="email">Email:</label>
-            <input type="email" name="email" id="email" required><br>
+                        <div class="input-group">
+                            <label for="first_name">First Name:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-user-circle"></i>
+                            </div>
+                            <input type="text" name="first_name" id="first_name" placeholder="Enter your first name" required>
+                        </div>
 
-            <label for="role">Role:</label>
-            <select name="role" id="role" required>
-                {% for value, label in roles %}
-                    <option value="{{ value }}">{{ label }}</option>
-                {% endfor %}
-            </select><br>
+                        <div class="input-group">
+                            <label for="last_name">Last Name:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-user-circle"></i>
+                            </div>
+                            <input type="text" name="last_name" id="last_name" placeholder="Enter your last name" required>
+                        </div>
 
-            <label for="branch">Branch:</label>
-            <select name="branch" id="branch" required>
-                {% for branch in branches %}
-                <option value="{{ branch.branch_id }}">{{ branch.name }}</option>
-                {% endfor %}
-            </select><br>
+                        <div class="input-group">
+                            <label for="email">Email:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-envelope"></i>
+                            </div>
+                            <input type="email" name="email" id="email" placeholder="Enter your email address" required>
+                        </div>
 
-            <button type="submit">Register</button>
-        </form>
-        <p>Already have an account? <a href="{% url 'login' %}">Login here</a></p>
+                        <div class="input-group">
+                            <label for="role">Role:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-briefcase"></i>
+                            </div>
+                            <select name="role" id="role" required>
+                                <option value="" disabled selected>Select your role</option>
+                                {% for value, label in roles %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="branch">Branch:</label>
+                            <div class="input-icon">
+                                <i class="fas fa-building"></i>
+                            </div>
+                            <select name="branch" id="branch" required>
+                                <option value="" disabled selected>Select your branch</option>
+                                {% for branch in branches %}
+                                <option value="{{ branch.branch_id }}">{{ branch.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="terms-agreement">
+                        <input type="checkbox" id="terms" name="terms" required>
+                        <label for="terms">I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></label>
+                    </div>
+
+                    <button type="submit">CREATE ACCOUNT <i class="fas fa-user-plus"></i></button>
+                </form>
+
+                <!-- link to login -->
+                <p class="login-link">Already have an account? 
+                    <a href="{% url 'login' %}">Login here</a>
+                </p>
+            </div>
+        </div>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+    // Get all form inputs and selects
+    const inputs = document.querySelectorAll('input[type="text"], input[type="password"], input[type="email"]');
+    const selects = document.querySelectorAll('select');
+    const form = document.querySelector('form');
+    const registerButton = form.querySelector('button[type="submit"]');
+    
+    // Initialize input icons based on current values
+    inputs.forEach(input => {
+        updateInputIcon(input);
+        
+        // Add focus event listener
+        input.addEventListener('focus', function() {
+            const icon = this.parentElement.querySelector('.input-icon i');
+            if (icon) {
+                icon.style.color = '#1a73e8';
+            }
+        });
+        
+        // Add blur event listener
+        input.addEventListener('blur', function() {
+            updateInputIcon(this);
+        });
+        
+        // Add input event listener for real-time updates
+        input.addEventListener('input', function() {
+            updateInputIcon(this);
+        });
+    });
+    
+    // Add event listeners for select elements
+    selects.forEach(select => {
+        select.addEventListener('focus', function() {
+            const icon = this.parentElement.querySelector('.input-icon i');
+            if (icon) {
+                icon.style.color = '#1a73e8';
+            }
+        });
+        
+        select.addEventListener('blur', function() {
+            const icon = this.parentElement.querySelector('.input-icon i');
+            if (icon) {
+                if (this.value) {
+                    icon.style.color = '#1a73e8';
+                } else {
+                    icon.style.color = '#7b8a9b';
+                }
+            }
+        });
+        
+        select.addEventListener('change', function() {
+            const icon = this.parentElement.querySelector('.input-icon i');
+            if (icon) {
+                if (this.value) {
+                    icon.style.color = '#1a73e8';
+                } else {
+                    icon.style.color = '#7b8a9b';
+                }
+            }
+        });
+        
+        // Initialize select icon based on current value
+        if (select.value) {
+            const icon = select.parentElement.querySelector('.input-icon i');
+            if (icon) {
+                icon.style.color = '#1a73e8';
+            }
+        }
+    });
+    
+    // Password strength indicator (optional feature)
+    const passwordInput = document.getElementById('password');
+    if (passwordInput) {
+        // Create password strength container
+        const passwordGroup = passwordInput.parentElement;
+        const strengthContainer = document.createElement('div');
+        strengthContainer.className = 'password-strength';
+        strengthContainer.innerHTML = '<div class="strength-bar"></div>';
+        
+        // Insert after password input
+        passwordGroup.appendChild(strengthContainer);
+        
+        // Add event listener to check password strength
+        passwordInput.addEventListener('input', function() {
+            updatePasswordStrength(this.value, strengthContainer.querySelector('.strength-bar'));
+        });
+    }
+    
+    // Form submission handler
+    form.addEventListener('submit', function(e) {
+        // Add custom validation before submission
+        if (!validateForm()) {
+            e.preventDefault();
+            return;
+        }
+        
+        // Store original button content
+        const originalText = registerButton.innerHTML;
+        const originalWidth = registerButton.offsetWidth;
+        
+        // Set button to loading state
+        registerButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating Account...';
+        registerButton.style.width = originalWidth + 'px';
+        registerButton.disabled = true;
+        
+        // Note: In a real application, you would let the form submit naturally
+        // This timeout is just for visual demonstration
+        // Remove this timeout in production
+        setTimeout(() => {
+            // Reset button after 2 seconds (for demo purposes)
+            // In real application, this would happen on page reload or redirect
+            registerButton.innerHTML = originalText;
+            registerButton.style.width = 'auto';
+            registerButton.disabled = false;
+        }, 2000);
+    });
+    
+    // Function to update input icon color based on content
+    function updateInputIcon(input) {
+        const icon = input.parentElement.querySelector('.input-icon i');
+        if (icon) {
+            if (input.value.trim() !== '') {
+                icon.style.color = '#1a73e8';
+            } else {
+                icon.style.color = '#7b8a9b';
+            }
+        }
+    }
+    
+    // Function to update password strength indicator
+    function updatePasswordStrength(password, strengthBar) {
+        if (!password) {
+            strengthBar.style.width = '0%';
+            strengthBar.style.backgroundColor = '#e1e8ed';
+            return;
+        }
+        
+        let strength = 0;
+        
+        // Check password length
+        if (password.length >= 8) strength += 25;
+        if (password.length >= 12) strength += 10;
+        
+        // Check for lowercase letters
+        if (/[a-z]/.test(password)) strength += 15;
+        
+        // Check for uppercase letters
+        if (/[A-Z]/.test(password)) strength += 15;
+        
+        // Check for numbers
+        if (/[0-9]/.test(password)) strength += 15;
+        
+        // Check for special characters
+        if (/[^A-Za-z0-9]/.test(password)) strength += 20;
+        
+        // Cap at 100%
+        strength = Math.min(strength, 100);
+        
+        // Update the strength bar
+        strengthBar.style.width = strength + '%';
+        
+        // Change color based on strength
+        if (strength < 40) {
+            strengthBar.style.backgroundColor = '#e74c3c'; // Red
+        } else if (strength < 70) {
+            strengthBar.style.backgroundColor = '#f39c12'; // Orange
+        } else if (strength < 90) {
+            strengthBar.style.backgroundColor = '#3498db'; // Blue
+        } else {
+            strengthBar.style.backgroundColor = '#2ecc71'; // Green
+        }
+    }
+    
+    // Form validation function
+    function validateForm() {
+        let isValid = true;
+        
+        // Check required fields
+        const requiredFields = form.querySelectorAll('input[required], select[required]');
+        requiredFields.forEach(field => {
+            if (!field.value.trim()) {
+                markFieldInvalid(field);
+                isValid = false;
+            } else {
+                markFieldValid(field);
+            }
+        });
+        
+        // Check email format
+        const emailField = document.getElementById('email');
+        if (emailField.value) {
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(emailField.value)) {
+                markFieldInvalid(emailField, 'Please enter a valid email address');
+                isValid = false;
+            }
+        }
+        
+        // Check terms agreement
+        const termsCheckbox = document.getElementById('terms');
+        if (!termsCheckbox.checked) {
+            alert('Please agree to the Terms of Service and Privacy Policy');
+            isValid = false;
+        }
+        
+        return isValid;
+    }
+    
+    // Function to mark field as invalid
+    function markFieldInvalid(field, message = 'This field is required') {
+        field.style.borderColor = '#e74c3c';
+        field.style.boxShadow = '0 0 0 2px rgba(231, 76, 60, 0.2)';
+        
+        // Remove existing error message
+        const existingError = field.parentElement.querySelector('.error-message');
+        if (existingError) {
+            existingError.remove();
+        }
+        
+        // Add error message
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'error-message';
+        errorDiv.style.color = '#e74c3c';
+        errorDiv.style.fontSize = '14px';
+        errorDiv.style.marginTop = '5px';
+        errorDiv.textContent = message;
+        field.parentElement.appendChild(errorDiv);
+    }
+    
+    // Function to mark field as valid
+    function markFieldValid(field) {
+        field.style.borderColor = '#1a73e8';
+        field.style.boxShadow = '0 5px 15px rgba(26, 115, 232, 0.1)';
+        
+        // Remove error message if exists
+        const existingError = field.parentElement.querySelector('.error-message');
+        if (existingError) {
+            existingError.remove();
+        }
+    }
+    
+    // Add animation to form elements when page loads
+    setTimeout(() => {
+        const formElements = document.querySelectorAll('.input-group, button, .terms-agreement, .login-link');
+        formElements.forEach((el, index) => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(10px)';
+            el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+            
+            setTimeout(() => {
+                el.style.opacity = '1';
+                el.style.transform = 'translateY(0)';
+            }, 100 + (index * 100));
+        });
+    }, 300);
+});
+    </script>
 </body>
 </html>

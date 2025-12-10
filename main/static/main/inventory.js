@@ -1826,7 +1826,100 @@ function openDeliveryModal(poId, supplierName) {
     const today = new Date().toISOString().split('T')[0];
     document.getElementById('deliveryDate').value = today;
     
+    // Add form submit handler
+    form.onsubmit = function(e) {
+        e.preventDefault();
+        const formData = new FormData(form);
+        
+        fetch(form.action, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                alert('Delivery marked successfully!');
+                closeDeliveryModal();
+                // Force reload the entire page
+                window.location.reload();
+            } else {
+                alert('Error marking as delivered');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred. Please try again.');
+        });
+    };
+    
     document.getElementById('deliveryModal').style.display = 'block';
+}
+
+// NEW: Handle delivery form submission with AJAX
+function handleDeliveryFormSubmit(e) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    
+    // Show loading state
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+    }
+    
+    // Create FormData object
+    const formData = new FormData(form);
+    
+    // Send AJAX request
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Show success message
+            alert(data.message || 'Delivery marked successfully!');
+            
+            // Close modal
+            closeDeliveryModal();
+            
+            // Reload the page to refresh data
+            setTimeout(() => {
+                window.location.reload();
+            }, 500);
+            
+            // Alternative: Navigate to incoming deliveries section
+            // const incomingLink = document.querySelector('[data-page="incoming-deliveries"]');
+            // if (incomingLink) incomingLink.click();
+        } else {
+            // Show error
+            alert(data.error || 'Error marking as delivered');
+            
+            // Re-enable button
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = 'Mark as Delivered';
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+        
+        // Re-enable button
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = 'Mark as Delivered';
+        }
+    });
 }
 
 // Export functions that need to be globally available
